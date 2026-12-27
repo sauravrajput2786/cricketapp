@@ -33,10 +33,11 @@ export function createMatchCentre({ config, match, intervalMs, llm = new Llm(con
     jobs.add(job);
   }
 
+  /** Don't spend AI requests when nobody is watching. With Redis, fans may be on another server. */
+  const someoneIsWatching = () => hub.viewers(match.id) > 0 || Boolean(bus.redis);
+
   async function commentate(ball) {
-    // With Redis, fans may be watching on another server.
-    const useAi = hub.viewers(match.id) > 0 || Boolean(bus.redis);
-    const text = await commentator.write(ball, { useAi });
+    const text = await commentator.write(ball, { useAi: someoneIsWatching() });
     await Ball.updateOne({ matchId: ball.matchId, seq: ball.seq }, { commentary: text });
     bus.publish({ type: 'commentary', matchId: ball.matchId, ballSeq: ball.seq, text });
   }
@@ -53,7 +54,8 @@ export function createMatchCentre({ config, match, intervalMs, llm = new Llm(con
   async function summarise({ matchId, game, innings }) {
     const balls = await Ball.find({ matchId, game, innings }).sort({ seq: 1 }).lean();
     const [card] = scorecard(balls);
-    const summary = { matchId, game, innings, team: card.team, ...(await writeSummary({ innings: card, llm, match })) };
+    const text = await writeSummary({ innings: card, llm, match, useAi: someoneIsWatching() });
+    const summary = { matchId, game, innings, team: card.team, ...text };
     await InningsSummary.create(summary);
     bus.publish({ type: 'summary', ...summary });
   }

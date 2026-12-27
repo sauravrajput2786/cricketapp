@@ -104,6 +104,17 @@ describe('AI guardrails', () => {
   });
 });
 
+describe('AI request budget', () => {
+  it('writes summaries with the commentary model, and only when someone is watching', async () => {
+    const [innings] = scorecard(play('six', 'one'));
+    const complete = vi.fn(() => '{"highlights":[]}');
+    await writeSummary({ innings, match: demoMatch, llm: fakeLlm(complete), useAi: false });
+    expect(complete).not.toHaveBeenCalled();
+    await writeSummary({ innings, match: demoMatch, llm: fakeLlm(complete) });
+    expect(complete.mock.calls.map(([options]) => options.use)).toEqual(['commentary']);
+  });
+});
+
 describe('question topics without AI', () => {
   it.each([
     ['who is the top scorer?', 'top_scorer'], ['Who has the most wickets?', 'top_bowler'], ['what is the score', 'score'],

@@ -21,11 +21,17 @@ const SYSTEM = `You write short cricket innings summaries. You get JSON with 3 h
 Rewrite each one as a lively sentence of at most 25 words. Keep the same facts in the same order, keep names and
 numbers exactly as given, and add no new facts. Reply with JSON only: {"highlights":["...","...","..."]}`;
 
-export async function writeSummary({ innings, llm, match }) {
+/** Uses the commentary model, so the main one keeps its daily requests for chat checks and Ask. */
+export async function writeSummary({ innings, llm, match, useAi = true }) {
   const facts = factSummary(innings);
-  if (!llm.available()) return facts;
+  if (!useAi || !llm.available('commentary')) return facts;
   try {
-    const ai = await llm.completeJson({ system: SYSTEM, user: JSON.stringify({ highlights: facts.highlights }), timeoutMs: 10_000 });
+    const ai = await llm.completeJson({
+      use: 'commentary',
+      system: SYSTEM,
+      user: JSON.stringify({ highlights: facts.highlights }),
+      timeoutMs: 10_000,
+    });
     const names = namesIn(match);
     // Each line is checked against its own facts, so a number can't move to another player.
     const checked = (text, source) =>
