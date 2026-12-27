@@ -1,4 +1,4 @@
-import { Trophy, Zap } from 'lucide-react';
+import { Lock, Trophy, Zap } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { overLabel, plural, sameOver } from '../lib/cricket.js';
@@ -17,7 +17,7 @@ function outcome({ status, points, overRuns }) {
 }
 
 /** `compact` is the side column version, without the list of past predictions. */
-export default function PredictTab({ user, onSignIn, nextOver, refresh, compact }) {
+export default function PredictTab({ user, onSignIn, current, nextOver, refresh, compact }) {
   const [mine, setMine] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [bucket, setBucket] = useState('');
@@ -64,7 +64,13 @@ export default function PredictTab({ user, onSignIn, nextOver, refresh, compact 
         icon={<Trophy aria-hidden="true" className="size-7 text-violet-400" />}
       >
         <p className="mb-3 text-slate-200">
-          How many runs in <strong className="text-white">{overLabel(nextOver).toLowerCase()}</strong>?
+          {current && !current.overComplete && !current.inningsComplete && (
+            <span className="mb-1 flex items-center gap-1.5 text-sm">
+              <Lock aria-hidden="true" className="size-4 shrink-0" />
+              Over {current.over + 1} is being bowled, so it is locked.
+            </span>
+          )}
+          How many runs in the next over, <strong className="text-white">{overLabel(nextOver).toLowerCase()}</strong>?
         </p>
         <form onSubmit={submit} className="grid grid-cols-1 gap-3">
           <fieldset disabled={Boolean(locked)}>

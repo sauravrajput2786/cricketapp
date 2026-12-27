@@ -97,7 +97,7 @@ export default function App() {
 
   const predict = (compact) =>
     live.nextOver && (
-      <PredictTab key={user?.id} user={user} onSignIn={signIn} nextOver={live.nextOver} refresh={`${scored}-${live.connects}`} compact={compact} />
+      <PredictTab key={user?.id} user={user} onSignIn={signIn} current={last} nextOver={live.nextOver} refresh={`${scored}-${live.connects}`} compact={compact} />
     );
   const leaders = (compact) => (
     <BoardTab user={user} rows={board} error={errors.board} onRetry={loadLists} compact={compact} onViewAll={() => open('board')} />

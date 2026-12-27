@@ -67,6 +67,21 @@ describe('predictions', () => {
     expect(await settle('demo')).toBe(false); // scoring again changes nothing
   });
 
+  it('opens only the next over, not the current one or later ones', async () => {
+    const isMiddle = (b) => b.innings === 1 && b.over === 1 && !b.overComplete && !b.inningsComplete;
+    const ball = await bowlUntil(isMiddle);
+    const fan = await ctx.fan();
+    const send = (body) => post('predictions', fan, { innings: 1, bucket: '0-5', ...body });
+    expect(ball.nextOver).toEqual({ game: ball.game, innings: 1, over: 2 });
+    expect((await send({ over: 0 }).expect(409)).body.error).toMatch(/started/);
+    expect((await send({ over: 1 }).expect(409)).body.error).toMatch(/started/);
+    expect((await send({ over: 3 }).expect(409)).body.error).toMatch(/only predict the next over/);
+    await send({ innings: 2, over: 0 }).expect(409);
+    await send({ over: 2, game: ball.game + 1 }).expect(409);
+    await send({ over: 2, game: 'x' }).expect(409);
+    await send({ over: 2 }).expect(201);
+  });
+
   it('refuses a ball that slips in while the prediction is being saved', async () => {
     await bowlUntil((b) => b.overComplete && !b.inningsComplete);
     const fan = await ctx.fan();

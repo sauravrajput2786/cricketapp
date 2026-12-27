@@ -38,15 +38,16 @@ export async function predict({ match, user, body }) {
   if (!BUCKETS.includes(bucket)) throw new HttpError(400, `bucket must be one of ${BUCKETS.join(', ')}`);
 
   const last = await latestBall(match.id);
-  const currentGame = last?.game ?? 1;
-  const nextGame = last?.matchComplete ? currentGame + 1 : currentGame;
-  // `game` is optional. The app sends it to predict the first over of the next game.
-  const game = body.game ?? nextGame;
-  if (!Number.isInteger(game) || game > currentGame + 1) throw new HttpError(400, 'game is not open yet');
-
-  const slot = { game, innings, over };
+  const next = last?.nextOver ?? { game: 1, innings: 1, over: 0 };
+  // Only the next over is open: not the one being bowled, and not later ones.
+  // `game` is optional. The app sends it so a late click can't land in the next match.
+  const isNext = innings === next.innings && over === next.over && (body.game ?? next.game) === next.game;
+  const slot = { game: next.game, innings, over };
   const locked = () => new HttpError(409, 'This over has already started, so predictions are locked');
-  if (isClosed(last, slot)) throw locked();
+  if (!isNext) {
+    if (isClosed(last, { ...slot, game: body.game ?? last?.game ?? 1 })) throw locked();
+    throw new HttpError(409, 'You can only predict the next over');
+  }
 
   let prediction;
   try {

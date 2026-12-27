@@ -53,8 +53,9 @@ Errors are `{ "error": "message" }`. "Token" means `Authorization: Bearer <token
 | `WS /ws?matchId=&since=` | all | `ball`, `commentary`, `chat`, `leaderboard`, `summary` messages |
 
 - **Overs start at 0**, matching the score: ball 0.4 is in over `0`. `nextOver` in `/api/matches` is the next one to predict.
-- The app offers only the next over. The API accepts any over of the current match that has not started.
-- `game` is an optional prediction field, used to predict the first over of the next match.
+- Only the next over can be predicted. The current over, past overs and later overs get a 409. In the last over of a
+  match, the next one is the first over of the next match.
+- `game` is an optional prediction field. If sent, it must be the match number in `nextOver`.
 
 ## How it works
 
