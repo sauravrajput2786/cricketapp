@@ -38,7 +38,8 @@ export async function predict({ match, user, body }) {
   if (!BUCKETS.includes(bucket)) throw new HttpError(400, `bucket must be one of ${BUCKETS.join(', ')}`);
 
   const last = await latestBall(match.id);
-  const next = last?.nextOver ?? { game: 1, innings: 1, over: 0 };
+  const next = last ? last.nextOver : { game: 1, innings: 1, over: 0 };
+  if (!next) throw new HttpError(409, 'There are no more overs to predict in this match');
   // Only the next over is open: not the one being bowled, and not later ones.
   // `game` is optional. The app sends it so a late click can't land in the next match.
   const isNext = innings === next.innings && over === next.over && (body.game ?? next.game) === next.game;
@@ -91,6 +92,20 @@ export async function settle(matchId) {
     changed = true;
   }
   return changed;
+}
+
+/** The admin took back a ball. If it had ended an over or innings, open the predictions it had closed. */
+export async function reopen({ matchId, game, innings, over, overComplete, inningsComplete }) {
+  const slot = { matchId, game, innings };
+  if (overComplete || inningsComplete) {
+    await Prediction.updateMany({ ...slot, over, status: 'scored' }, { status: 'pending', points: 0, overRuns: null });
+  }
+  if (inningsComplete) await Prediction.updateMany({ ...slot, over: { $gt: over }, status: 'void' }, { status: 'pending' });
+}
+
+/** Cancels every open prediction, for a match that was stopped early. */
+export async function voidPending(matchId) {
+  await Prediction.updateMany({ matchId, status: 'pending' }, { status: 'void' });
 }
 
 export async function leaderboard(matchId, limit = 50) {

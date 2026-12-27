@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { currentSubscription, pushSupported, turnOffPush, turnOnPush } from '../lib/push.js';
 import { Button, Card, ErrorText } from './ui.jsx';
 
-export default function WicketAlerts({ user, onSignIn }) {
+export default function WicketAlerts({ matchId, user, onSignIn }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -18,7 +18,7 @@ export default function WicketAlerts({ user, onSignIn }) {
     setBusy(true);
     setError('');
     try {
-      await (on ? turnOffPush() : turnOnPush());
+      await (on ? turnOffPush() : turnOnPush(matchId));
       setOn(!on);
     } catch (err) {
       setError(err.message);

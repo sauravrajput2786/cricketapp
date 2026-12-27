@@ -12,8 +12,7 @@ import { scorecard } from '../services/stats.js';
 
 const MAX_SIMULATE = 36;
 
-/** `simulators` is a Map of match id -> Simulator. */
-export function matchRoutes({ jwtSecret, simulators, bus, llm, push }) {
+export function matchRoutes({ jwtSecret, matches, bus, llm, push }) {
   const router = Router();
   const auth = requireAuth(jwtSecret);
   const { redis } = bus;
@@ -21,12 +20,13 @@ export function matchRoutes({ jwtSecret, simulators, bus, llm, push }) {
   const askLimit = new RateLimiter({ name: 'ask', limit: 15, windowMs: 60_000, redis });
 
   router.param('id', (req, _res, next, id) => {
-    req.simulator = simulators.get(id);
-    next(req.simulator ? undefined : new HttpError(404, 'Match not found'));
+    req.entry = matches.get(id);
+    req.simulator = req.entry?.simulator;
+    next(req.entry ? undefined : new HttpError(404, 'Match not found'));
   });
 
   router.get('/', async (_req, res) => {
-    res.json({ matches: await Promise.all([...simulators.values()].map((s) => s.summary())) });
+    res.json({ matches: await matches.list() });
   });
 
   router.get('/:id/balls', async (req, res) => {
@@ -48,6 +48,7 @@ export function matchRoutes({ jwtSecret, simulators, bus, llm, push }) {
   });
 
   router.post('/:id/predictions', auth, async (req, res) => {
+    if (req.entry.status === 'finished') throw new HttpError(409, 'This match is over');
     const prediction = await predict({ match: req.simulator.match, user: req.user, body: req.body });
     res.status(201).json({ prediction });
   });
@@ -66,7 +67,8 @@ export function matchRoutes({ jwtSecret, simulators, bus, llm, push }) {
 
   router.post('/:id/chat', auth, async (req, res) => {
     const matchId = req.params.id;
-    const message = await postMessage({ matchId, user: req.user, text: req.body?.text, limiter: chatLimit, llm });
+    const { chatOpen } = req.entry;
+    const message = await postMessage({ matchId, chatOpen, user: req.user, text: req.body?.text, limiter: chatLimit, llm });
     bus.publish({ type: 'chat', matchId, message });
     res.status(201).json({ message });
   });
@@ -98,7 +100,11 @@ export function matchRoutes({ jwtSecret, simulators, bus, llm, push }) {
       throw new HttpError(400, `balls must be a whole number from 1 to ${MAX_SIMULATE}`);
     }
     const balls = [];
-    for (let i = 0; i < count; i += 1) balls.push(publicBall(await req.simulator.bowl()));
+    for (let i = 0; i < count; i += 1) {
+      const ball = await req.simulator.bowl();
+      balls.push(publicBall(ball));
+      if (ball.matchComplete && !req.entry.match.loops) break;
+    }
     res.json({ balls });
   });
 

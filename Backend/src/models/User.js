@@ -6,6 +6,9 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ['fan', 'admin'], default: 'fan' },
+    chatBlockedAt: { type: Date, default: null },
+    suspendedAt: { type: Date, default: null }, // can't sign in
+    tokenVersion: { type: Number, default: 0 }, // going up makes every older token stop working
   },
   { timestamps: true, versionKey: false },
 );

@@ -27,7 +27,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 /** Fetches the score and scorecard together, so the copies saved for offline use match each other. */
-export async function loadScorecard() {
-  const [card] = await Promise.all([api('/matches/demo/scorecard'), api('/matches')]);
+export async function loadScorecard(matchId) {
+  const [card] = await Promise.all([api(`/matches/${matchId}/scorecard`), api('/matches')]);
   return card;
 }

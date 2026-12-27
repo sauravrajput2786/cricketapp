@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Ball } from './Ball.js';
+import { Match, Team } from './Match.js';
 import { User } from './User.js';
 
 const { Schema } = mongoose;
@@ -66,4 +67,4 @@ const pushSchema = new Schema(
 pushSchema.index({ matchId: 1 });
 export const PushSubscription = mongoose.model('PushSubscription', pushSchema);
 
-export const allModels = [User, Ball, Prediction, ChatMessage, InningsSummary, PushSubscription];
+export const allModels = [User, Match, Team, Ball, Prediction, ChatMessage, InningsSummary, PushSubscription];

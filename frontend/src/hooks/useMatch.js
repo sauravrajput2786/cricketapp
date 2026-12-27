@@ -1,25 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 
-const MATCH_ID = 'demo';
-const FIRST_LOAD_BALLS = 80; // enough to fill the feed
-const KEEP_BALLS = 200;
-const SILENCE_MS = 12_000; // a ball comes every few seconds, so silence means the connection is dead
+// Enough to fill the feed, and to hold a full innings with its extras, which the player stats need.
+const firstLoad = (maxOvers) => Math.max(80, maxOvers * 9);
+const SILENCE_MS = 12_000; // a ball comes every few seconds, so silence means the connection is dead. Paused matches send a heartbeat.
 
 /**
  * Loads the match, then follows it live. After a lost connection it asks for every ball
  * after the last one it saw. `onEvent` gets all messages that are not balls or commentary.
+ * `onMissing` is called when there is no such match, or the admin deletes it.
  */
-export function useMatch(onEvent) {
+export function useMatch(matchId, onEvent, onMissing) {
+  const [matches, setMatches] = useState([]);
   const [match, setMatch] = useState(null);
-  const [balls, setBalls] = useState([]);
+  const [received, setBalls] = useState([]);
   const [error, setError] = useState('');
   const [connection, setConnection] = useState('connecting');
   const [connects, setConnects] = useState(0); // goes up on each connect, so lists know to refresh
   const [attempt, setAttempt] = useState(0);
   const handler = useRef(onEvent);
+  const missing = useRef(onMissing);
   useEffect(() => {
     handler.current = onEvent;
+    missing.current = onMissing;
   });
 
   useEffect(() => {
@@ -31,6 +34,18 @@ export function useMatch(onEvent) {
     let silenceTimer;
     let flushTimer;
     let waiting = [];
+    let keep = 200;
+
+    /** Returns this match, or nothing if it is gone. */
+    function takeList(list) {
+      if (closed) return;
+      const found = list.find((m) => m.id === matchId);
+      setMatches(list);
+      if (!found) return void missing.current?.();
+      keep = firstLoad(found.maxOvers) + 120;
+      setMatch(found);
+      return found;
+    }
 
     // Replays can bring many balls at once, so update the screen in small groups.
     function flush() {
@@ -46,7 +61,7 @@ export function useMatch(onEvent) {
             if (i >= 0) next[i] = { ...next[i], commentary: message.text };
           }
         }
-        return next.slice(-KEEP_BALLS);
+        return next.slice(-keep);
       });
     }
 
@@ -56,6 +71,9 @@ export function useMatch(onEvent) {
       if (message.type === 'ball') {
         if (message.seq <= lastSeq) return;
         lastSeq = message.seq;
+      } else if (message.type === 'matches') {
+        takeList(message.matches);
+        return;
       } else if (message.type !== 'commentary') {
         handler.current(message);
         return;
@@ -71,8 +89,10 @@ export function useMatch(onEvent) {
 
     function connect() {
       clearTimeout(retryTimer);
+      // Pick up changes made while away, such as a match that ended or was deleted.
+      if (tries) api('/matches').then((data) => takeList(data.matches)).catch(() => {});
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(`${scheme}://${location.host}/ws?matchId=${MATCH_ID}&since=${lastSeq}`);
+      ws = new WebSocket(`${scheme}://${location.host}/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeq}`);
       ws.onopen = () => {
         tries = 0;
         setConnection('live');
@@ -102,19 +122,17 @@ export function useMatch(onEvent) {
     }
 
     function onOnline() {
-      tries = 0;
+      tries = 1;
       drop();
       connect();
     }
     let started = false;
 
     api('/matches')
-      .then(({ matches }) => {
-        if (closed) return;
-        const found = matches.find((m) => m.id === MATCH_ID);
-        if (!found) throw new Error('No live match right now.');
-        setMatch(found);
-        lastSeq = Math.max(0, found.lastSeq - FIRST_LOAD_BALLS);
+      .then((data) => {
+        const found = takeList(data.matches);
+        if (!found) return;
+        lastSeq = Math.max(0, found.lastSeq - firstLoad(found.maxOvers));
         started = true;
         window.addEventListener('online', onOnline);
         connect();
@@ -129,7 +147,7 @@ export function useMatch(onEvent) {
       clearTimeout(flushTimer);
       drop();
     };
-  }, [attempt]);
+  }, [matchId, attempt]);
 
   const retry = useCallback(() => {
     setError('');
@@ -137,13 +155,17 @@ export function useMatch(onEvent) {
     setAttempt((n) => n + 1);
   }, []);
 
+  // Without the balls the admin took back.
+  const undone = match?.undone;
+  const balls = useMemo(() => (undone?.length ? received.filter((b) => !undone.includes(b.seq)) : received), [received, undone]);
   const last = balls.at(-1);
   return {
     match,
+    matches,
     balls,
     last,
     score: last?.score ?? match?.score,
-    nextOver: last?.nextOver ?? match?.nextOver,
+    nextOver: match?.status === 'finished' ? null : last ? last.nextOver : match?.nextOver,
     error,
     connection,
     connects,

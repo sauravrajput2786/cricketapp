@@ -1,4 +1,4 @@
-import { ChartColumn, ChevronDown, CircleDot, ClipboardList, MessageCircle, Radio, Sparkles, Trophy, UserRound } from 'lucide-react';
+import { ChartColumn, ChevronDown, CircleDot, ClipboardList, MessageCircle, Radio, ShieldCheck, Sparkles, Trophy, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, getToken, loadScorecard, setToken } from './api.js';
 import { BRAND } from './brand.js';
@@ -7,6 +7,7 @@ import AskTab from './components/AskTab.jsx';
 import AuthDialog from './components/AuthDialog.jsx';
 import BoardTab from './components/BoardTab.jsx';
 import ChatTab from './components/ChatTab.jsx';
+import MatchPicker from './components/MatchPicker.jsx';
 import LiveTab from './components/LiveTab.jsx';
 import PredictTab from './components/PredictTab.jsx';
 import InningsSummary from './components/InningsSummary.jsx';
@@ -30,24 +31,16 @@ const KEEP_MESSAGES = 200;
 const addMessage = (list, message) =>
   !list || list.some((m) => m.id === message.id) ? list : [...list, message].slice(-KEEP_MESSAGES);
 
+const DEMO = 'demo';
+const matchFromUrl = () => new URLSearchParams(location.search).get('match');
+
+/** A live match made by the admin comes first, then the demo. */
+const bestMatch = (matches) => matches.find((m) => !m.isDemo && m.status === 'live')?.id ?? DEMO;
+
+/** Remembers who is signed in and which match is open. The match is in the link, so it can be shared. */
 export default function App() {
   const [user, setUser] = useState(null);
-  const [tab, setTab] = useState('live');
-  const [signingIn, setSigningIn] = useState(false);
-  const [board, setBoard] = useState(null);
-  const [messages, setMessages] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [errors, setErrors] = useState({});
-  const [scored, setScored] = useState(0); // goes up each time predictions are scored
-
-  const live = useMatch((event) => {
-    if (event.type === 'chat') setMessages((old) => addMessage(old, event.message));
-    if (event.type === 'summary') setSummary(event);
-    if (event.type === 'leaderboard') {
-      setBoard(event.leaderboard);
-      setScored((n) => n + 1);
-    }
-  });
+  const [matchId, setMatchId] = useState(matchFromUrl);
 
   // Restore the session after a page refresh.
   useEffect(() => {
@@ -57,26 +50,82 @@ export default function App() {
       .catch((err) => err.status === 401 && setToken(null));
   }, []);
 
+  // No match in the link: open the one that is live now.
+  useEffect(() => {
+    if (matchId) return;
+    let old = false;
+    api('/matches')
+      .then((data) => bestMatch(data.matches))
+      .catch(() => DEMO) // the match page shows the error, or the saved copy
+      .then((id) => !old && setMatchId(id));
+    return () => {
+      old = true;
+    };
+  }, [matchId]);
+
+  useEffect(() => {
+    const onBack = () => setMatchId(matchFromUrl());
+    addEventListener('popstate', onBack);
+    return () => removeEventListener('popstate', onBack);
+  }, []);
+
+  function pick(id) {
+    history.pushState(null, '', `/?match=${encodeURIComponent(id)}`);
+    setMatchId(id);
+  }
+  function onGone() {
+    if (matchId === DEMO) return;
+    history.replaceState(null, '', '/');
+    setMatchId(null);
+  }
+
+  if (!matchId) return <p role="status" className="p-6">Loading…</p>;
+
+  // The key gives each match a fresh page: its own feed, chat and board.
+  return <MatchPage key={matchId} matchId={matchId} onPick={pick} onGone={onGone} user={user} setUser={setUser} />;
+}
+
+function MatchPage({ matchId, onPick, onGone, user, setUser }) {
+  const [tab, setTab] = useState('live');
+  const [signingIn, setSigningIn] = useState(false);
+  const [board, setBoard] = useState(null);
+  const [messages, setMessages] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [scored, setScored] = useState(0); // goes up each time predictions are scored
+
+  const live = useMatch(matchId, (event) => {
+    if (event.type === 'chat-deleted') setMessages((old) => old?.filter((m) => m.id !== event.messageId) ?? old);
+    if (event.type === 'chat-cleared') setMessages([]);
+    if (event.type === 'chat') setMessages((old) => addMessage(old, event.message));
+    if (event.type === 'summary') setSummary(event);
+    if (event.type === 'leaderboard') {
+      setBoard(event.leaderboard);
+      setScored((n) => n + 1);
+    }
+  }, onGone);
+
   const loadLists = useCallback(() => {
     const load = (key, path, use) =>
-      api(`/matches/demo/${path}`)
+      api(`/matches/${matchId}/${path}`)
         .then((data) => (use(data), setErrors((old) => ({ ...old, [key]: '' }))))
         .catch((err) => setErrors((old) => ({ ...old, [key]: err.message })));
     load('board', 'leaderboard', (data) => setBoard(data.leaderboard));
     load('chat', 'chat', (data) => setMessages(data.messages));
     load('summary', 'scorecard', (data) => setSummary(data.summaries[0] ?? null));
-  }, []);
-  // Also after each reconnect, to pick up anything missed while away.
-  useEffect(loadLists, [loadLists, live.connects]);
+  }, [matchId]);
+  // Also after each reconnect, to pick up anything missed while away, and when the admin takes back a ball.
+  const undone = live.match?.undone?.length ?? 0;
+  useEffect(loadLists, [loadLists, live.connects, undone]);
 
   const { last } = live;
   // Refresh the offline copy after each over, at a random moment so fans don't all ask at once.
   const overEnd = last?.overComplete ? last.seq : null;
   useEffect(() => {
     if (!overEnd) return;
-    const timer = setTimeout(() => loadScorecard().catch(() => {}), Math.random() * 2000);
+    const timer = setTimeout(() => loadScorecard(matchId).catch(() => {}), Math.random() * 2000);
     return () => clearTimeout(timer);
-  }, [overEnd]);
+  }, [matchId, overEnd]);
 
   // Tell screen readers about big moments only, not every ball.
   const news =
@@ -96,14 +145,16 @@ export default function App() {
   }
 
   const predict = (compact) =>
-    live.nextOver && (
-      <PredictTab key={user?.id} user={user} onSignIn={signIn} current={last} nextOver={live.nextOver} refresh={`${scored}-${live.connects}`} compact={compact} />
+    live.match && (
+      <PredictTab matchId={matchId} key={user?.id} user={user} onSignIn={signIn} current={last} nextOver={live.nextOver} refresh={`${scored}-${live.connects}-${undone}-${live.match.name}-${live.match.batsFirst}-${live.match.maxOvers}-${live.match.status}`} compact={compact} />
     );
   const leaders = (compact) => (
     <BoardTab user={user} rows={board} error={errors.board} onRetry={loadLists} compact={compact} onViewAll={() => open('board')} />
   );
   const chat = (compact) => (
     <ChatTab
+      matchId={matchId}
+      isOpen={live.match?.chatOpen ?? true}
       user={user}
       onSignIn={signIn}
       messages={messages}
@@ -148,9 +199,16 @@ export default function App() {
                 <span className="max-w-24 truncate sm:max-w-40">{user.name}</span>
                 <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
               </summary>
-              <button type="button" onClick={signOut} className="absolute right-0 z-20 min-h-11 w-36 rounded-xl bg-white font-semibold text-navy-950 shadow-lg hover:bg-slate-100">
-                Sign out
-              </button>
+              <div className="absolute right-0 z-20 grid w-44 overflow-hidden rounded-xl bg-white text-navy-950 shadow-lg">
+                {user.role === 'admin' && (
+                  <a href="/admin" className="flex min-h-11 items-center justify-center gap-2 font-semibold hover:bg-slate-100">
+                    <ShieldCheck aria-hidden="true" className="size-5 text-brand-700" /> Admin panel
+                  </a>
+                )}
+                <button type="button" onClick={signOut} className="min-h-11 font-semibold hover:bg-slate-100">
+                  Sign out
+                </button>
+              </div>
             </details>
           ) : (
             <button type="button" onClick={signIn} className="min-h-11 rounded-xl bg-brand-600 px-4 font-semibold hover:bg-brand-700">
@@ -163,7 +221,8 @@ export default function App() {
 
       <main id="main" className="flex-1">
         <div className="stadium px-4 pt-6 pb-4 md:pt-10">
-          <div className="mx-auto max-w-6xl">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3">
+            <MatchPicker matches={live.matches} matchId={matchId} onPick={onPick} />
             <Loaded data={live.match} error={live.error} onRetry={live.retry}>
               {(match) => <Scoreboard {...live} match={match} brief={!wide && tab !== 'live'} />}
             </Loaded>
@@ -196,6 +255,7 @@ export default function App() {
             <div className="grid min-w-0 grid-cols-1 gap-4">
               {tab === 'live' && (
                 <LiveTab
+                  matchId={matchId}
                   balls={live.balls}
                   last={last}
                   summary={summary}
@@ -207,21 +267,21 @@ export default function App() {
               )}
               {tab === 'card' && (
                 <>
-                  <Scorecard lastSeq={last?.seq} />
+                  <Scorecard matchId={matchId} lastSeq={last?.seq} />
                   <InningsSummary summary={summary} />
                 </>
               )}
               {tab === 'predict' && predict(false)}
               {tab === 'board' && leaders(false)}
               {tab === 'chat' && chat(false)}
-              {tab === 'ask' && <AskTab />}
+              {tab === 'ask' && <AskTab matchId={matchId} />}
             </div>
             {wide && (
               <aside aria-label="Play and chat" className="grid min-w-0 grid-cols-1 gap-4">
                 {tab !== 'predict' && predict(true)}
                 {tab !== 'board' && leaders(true)}
                 {tab !== 'chat' && chat(true)}
-                {tab !== 'ask' && <AskTab compact />}
+                {tab !== 'ask' && <AskTab matchId={matchId} compact />}
               </aside>
             )}
           </div>

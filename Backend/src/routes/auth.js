@@ -3,14 +3,10 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { checkPassword, hashPassword, normaliseEmail, requireAuth, signToken } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { User, publicUser } from '../models/User.js';
+import { checkName, checkNewPassword, text } from '../services/accounts.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MINUTES = 60 * 1000;
-
-function text(value, field) {
-  if (typeof value !== 'string' || !value.trim()) throw new HttpError(400, `${field} is required`);
-  return value;
-}
 
 export function authRoutes({ jwtSecret }) {
   const router = Router();
@@ -29,14 +25,9 @@ export function authRoutes({ jwtSecret }) {
   router.post('/signup', signupLimit, async (req, res) => {
     const body = req.body ?? {};
     const email = normaliseEmail(text(body.email, 'Email'));
-    const password = text(body.password, 'Password');
-    const name = text(body.name, 'Name').trim();
-
     if (email.length > 254 || !EMAIL.test(email)) throw new HttpError(400, 'Enter a valid email');
-    if (password.length < 8) throw new HttpError(400, 'Password must be at least 8 characters');
-    // bcrypt ignores everything after 72 bytes.
-    if (Buffer.byteLength(password) > 72) throw new HttpError(400, 'Password is too long');
-    if (name.length > 40) throw new HttpError(400, 'Name must be 40 characters or less');
+    const password = checkNewPassword(body.password);
+    const name = checkName(body.name);
 
     let user;
     try {
@@ -56,6 +47,7 @@ export function authRoutes({ jwtSecret }) {
 
     const user = await User.findOne({ email }).select('+passwordHash').lean();
     if (!(await checkPassword(user, password))) throw new HttpError(401, 'Wrong email or password');
+    if (user.suspendedAt) throw new HttpError(403, 'An admin has suspended this account');
     res.json({ token: signToken(user, jwtSecret), user: publicUser(user) });
   });
 

@@ -12,6 +12,7 @@ export const demoMatch = {
   id: 'demo',
   name: 'Coastal Chargers vs Desert Falcons',
   maxOvers: 5,
+  loops: true, // a new game starts as soon as one ends
   // The last five players bowl one over each.
   teams: [
     { name: 'Coastal Chargers', players: chargers, bowlers: chargers.slice(6) },

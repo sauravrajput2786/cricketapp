@@ -8,7 +8,7 @@ const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 const canSpeak = 'speechSynthesis' in window;
 
 /** `compact` is the side column version: no voice, and only the latest answer. */
-export default function AskTab({ compact }) {
+export default function AskTab({ matchId, compact }) {
   const [question, setQuestion] = useState('');
   const [log, setLog] = useState([]);
   const [error, setError] = useState('');
@@ -30,7 +30,7 @@ export default function AskTab({ compact }) {
     setBusy(true);
     setError('');
     try {
-      const { answer } = await api('/matches/demo/ask', { method: 'POST', body: { question: text } });
+      const { answer } = await api(`/matches/${matchId}/ask`, { method: 'POST', body: { question: text } });
       setLog((old) => [{ id: Date.now(), question: text, answer }, ...old]);
       setQuestion((now) => (now === text ? '' : now)); // keep anything typed while waiting
       if (canSpeak && (readAloud || spoken)) {

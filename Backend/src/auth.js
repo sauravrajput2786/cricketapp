@@ -16,7 +16,7 @@ export async function checkPassword(user, password) {
 }
 
 export function signToken(user, secret) {
-  return jwt.sign({}, secret, { algorithm: 'HS256', subject: String(user._id), expiresIn: '7d' });
+  return jwt.sign({ v: user.tokenVersion ?? 0 }, secret, { algorithm: 'HS256', subject: String(user._id), expiresIn: '7d' });
 }
 
 /** Returns the user for a token, or null. The role comes from the database, never the token. */
@@ -27,7 +27,9 @@ export async function userFromToken(token, secret) {
   } catch {
     return null;
   }
-  return User.findById(payload.sub).lean();
+  const user = await User.findById(payload.sub).lean();
+  if (!user || user.suspendedAt || (payload.v ?? 0) !== (user.tokenVersion ?? 0)) return null;
+  return user;
 }
 
 /** Sets req.user when there is a valid token, and lets everyone through. */

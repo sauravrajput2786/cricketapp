@@ -24,6 +24,24 @@ everything still works, using built-in commentary, a word filter and keyword mat
 Offline mode and wicket alerts only work in the built app: run `npm run build` in `frontend`, then open
 http://localhost:4000.
 
+## Admin panel
+
+Open `/admin` and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Admins also get a link to it in the menu under
+their name.
+
+- **Matches:** make a match from two teams and 1 to 50 overs. Pick who bats first, up to the first ball. Start it, end it early or delete it. Up to 5 can be live
+  at once, next to the demo.
+- **Scoring:** automatic, or ball by ball by hand. Switch between them at any time. By hand you can also
+  pick the bowler (nobody bowls two overs in a row) and take back the last ball. Its `seq` is not used again, so the
+  `seq` of an admin match can skip a number. The demo never does.
+- **Teams:** 11 players each. The last 5 bowl. A match keeps its own copy, so later team changes don't affect it.
+- **Users:** search accounts, change a name or role, set a new password, suspend or delete. Suspending or a new password
+  signs the person out everywhere. Admins can't do these to themselves, so one admin always remains.
+- **Chat:** search, delete messages, block a fan, close or clear the chat of a match.
+
+The `demo` match always runs, so only its chat can be changed. Each match has its own feed, predictions, leaderboard and
+chat, and its own link: `/?match=<id>`. Without a link, fans see a live admin match first, or else the demo.
+
 ## Test it
 
 ```bash
@@ -50,7 +68,26 @@ Errors are `{ "error": "message" }`. "Token" means `Authorization: Bearer <token
 | `GET`, `POST /api/matches/:id/chat` | token to post | 422 for abuse, 429 for too many |
 | `POST /api/matches/:id/ask` | all | `{ question }` returns `{ answer }` |
 | `POST /api/matches/:id/simulate` | admin | `{ balls: 1-36 }` |
-| `WS /ws?matchId=&since=` | all | `ball`, `commentary`, `chat`, `leaderboard`, `summary` messages |
+| `WS /ws?matchId=&since=` | all | `ball`, `commentary`, `chat`, `chat-deleted`, `chat-cleared`, `leaderboard`, `summary`, `matches`, `heartbeat` messages |
+
+These are for admins only and start with `/api/admin`:
+
+| Request | Notes |
+|---|---|
+| `GET /overview` | counts for the first page |
+| `GET`, `POST /matches` | `{ teamA, teamB, batsFirst, overs, auto }`, with team ids; `batsFirst` is 0 or 1 |
+| `PATCH /matches/:id` | `overs`, `teamA` and `teamB` before the start; `batsFirst` before the first ball; `auto`, `chatOpen` |
+| `POST /matches/:id/start`, `/end` | start can take `{ batsFirst }` |
+| `POST /matches/:id/undo` | `{ seq }` of the last ball |
+| `POST /matches/:id/ball` | `{ type, runs, bowler }`, bowler is optional, type is `run`, `wicket`, `wide`, `noball`, `bye` or `legbye` |
+| `DELETE /matches/:id` | also deletes its balls, predictions and chat |
+| `GET`, `POST /teams`; `PUT`, `DELETE /teams/:id` | `{ name, players }` |
+| `GET /chat?matchId=&search=&before=` | 50 at a time, newest first |
+| `DELETE /chat/:messageId`, `DELETE /matches/:id/chat` | one message, or all of a match |
+| `GET /users?search=&show=&before=` | `show` is empty, `admin` or `suspended` |
+| `PATCH /users/:id` | any of `name`, `role`, `suspended`, `password` |
+| `DELETE /users/:id` | also deletes their predictions and chat |
+| `GET /blocked`; `PUT`, `DELETE /users/:id/chat-block` | |
 
 - **Overs start at 0**, matching the score: ball 0.4 is in over `0`. `nextOver` in `/api/matches` is the next one to predict.
 - Only the next over can be predicted. The current over, past overs and later overs get a 409. In the last over of a
@@ -82,7 +119,7 @@ are cancelled.
 **Chat.** Five messages per 10 seconds per fan, then a word filter, then the AI. If the AI is down, the word filter decides.
 
 **More than one server.** Set `REDIS_URL`. Events go through Redis pub/sub. A lease in MongoDB lets only one server run
-the simulator, and another takes over within seconds if it dies.
+the simulators, and another takes over within seconds if it dies.
 
 **What breaks first at 100,000 fans.**
 1. *Sending.* One Node process can't send each ball to 100,000 sockets in a second. Run many servers behind a load

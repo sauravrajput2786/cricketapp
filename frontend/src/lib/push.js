@@ -7,7 +7,7 @@ export async function currentSubscription() {
   return registration.pushManager.getSubscription();
 }
 
-export async function turnOnPush() {
+export async function turnOnPush(matchId) {
   const { publicKey } = await api('/push/key');
   if (!publicKey) throw new Error('Wicket alerts are not set up on this server.');
   if ((await Notification.requestPermission()) !== 'granted') {
@@ -15,7 +15,7 @@ export async function turnOnPush() {
   }
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
-  await api('/matches/demo/push', { method: 'POST', body: { subscription } });
+  await api(`/matches/${matchId}/push`, { method: 'POST', body: { subscription } });
 }
 
 export async function turnOffPush() {

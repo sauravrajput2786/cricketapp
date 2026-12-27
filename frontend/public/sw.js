@@ -1,6 +1,8 @@
 // Makes the app open offline with the last saved score and scorecard, and shows wicket alerts.
-const CACHE = 'krikbuzz-v2';
+const CACHE = 'krikbuzz-v3';
 const SAVED_API = ['/api/matches', '/api/matches/demo/scorecard'];
+// The scorecards of other matches are saved when they are opened.
+const isSaved = (path) => path === '/api/matches' || /^\/api\/matches\/[^/]+\/scorecard$/.test(path);
 
 async function saveApp() {
   const cache = await caches.open(CACHE);
@@ -52,7 +54,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== location.origin) return;
   if (request.mode === 'navigate') event.respondWith(networkFirst(request, '/'));
-  else if (SAVED_API.includes(url.pathname)) event.respondWith(networkFirst(request, url.pathname));
+  else if (isSaved(url.pathname)) event.respondWith(networkFirst(request, url.pathname));
   else if (!url.pathname.startsWith('/api/')) event.respondWith(cacheFirst(request));
 });
 

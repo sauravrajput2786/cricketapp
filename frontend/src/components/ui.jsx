@@ -23,13 +23,14 @@ const BUTTONS = {
   main: 'bg-brand-600 text-white hover:bg-brand-700',
   quiet: 'border border-slate-300 bg-white text-navy-950 hover:bg-slate-100',
   purple: 'bg-violet-700 text-white hover:bg-violet-800',
+  danger: 'bg-red-700 text-white hover:bg-red-800',
 };
 
 export function Button({ look = 'main', className = '', ...props }) {
   return (
     <button
       type="button"
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold disabled:opacity-60 ${BUTTONS[look]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${BUTTONS[look]} ${className}`}
       {...props}
     />
   );

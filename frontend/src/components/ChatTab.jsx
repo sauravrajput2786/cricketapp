@@ -29,7 +29,7 @@ function Message({ message, isMe }) {
   );
 }
 
-export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, onSent, isLive, compact }) {
+export default function ChatTab({ matchId, isOpen, user, onSignIn, messages, loadError, onRetry, onSent, isLive, compact }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,7 +47,7 @@ export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, 
     setBusy(true);
     setError('');
     try {
-      const { message } = await api('/matches/demo/chat', { method: 'POST', body: { text } });
+      const { message } = await api(`/matches/${matchId}/chat`, { method: 'POST', body: { text } });
       atBottom.current = true;
       onSent(message);
       setText((now) => (now === text ? '' : now)); // keep anything typed while sending
@@ -91,7 +91,9 @@ export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, 
           </div>
         )}
       </Loaded>
-      {user ? (
+      {!isOpen && user?.role !== 'admin' ? (
+        <Note>The chat is closed right now.</Note>
+      ) : user ? (
         <form onSubmit={send} className="grid grid-cols-1 gap-2">
           <ErrorText>{error}</ErrorText>
           <div className="flex gap-2">

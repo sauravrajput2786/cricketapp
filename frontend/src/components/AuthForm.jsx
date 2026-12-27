@@ -14,7 +14,7 @@ function Field({ label, ...input }) {
   );
 }
 
-export default function AuthForm({ onSignedIn, onCancel }) {
+export default function AuthForm({ onSignedIn, onCancel, loginOnly }) {
   const [isSignup, setIsSignup] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,21 +60,23 @@ export default function AuthForm({ onSignedIn, onCancel }) {
           {busy ? 'Please wait…' : title}
         </button>
       </form>
-      <div className="mt-3 flex justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            setIsSignup(!isSignup);
-            setError('');
-          }}
-          className="min-h-11 text-sm text-brand-700 underline"
-        >
-          {isSignup ? 'I already have an account' : 'New here? Create an account'}
-        </button>
-        <button type="button" onClick={onCancel} className="min-h-11 px-2 text-sm">
-          Cancel
-        </button>
-      </div>
+      {!loginOnly && (
+        <div className="mt-3 flex justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setIsSignup(!isSignup);
+              setError('');
+            }}
+            className="min-h-11 text-sm text-brand-700 underline"
+          >
+            {isSignup ? 'I already have an account' : 'New here? Create an account'}
+          </button>
+          <button type="button" onClick={onCancel} className="min-h-11 px-2 text-sm">
+            Cancel
+          </button>
+        </div>
+      )}
     </>
   );
 }

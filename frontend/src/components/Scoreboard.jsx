@@ -1,7 +1,10 @@
 import { ballLabel, ballLook, ballName, currentStats, plural, sameOver } from '../lib/cricket.js';
 import { Batter, TeamBadge } from './art.jsx';
 
-const CONNECTION = { live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting' };
+const STATUS = { upcoming: 'Upcoming', live: 'Live', finished: 'Finished' };
+const CONNECTION = { connecting: 'Connecting', reconnecting: 'Reconnecting' };
+
+const SHOWN_OVERS = 8;
 
 function ballsLeft(score, maxOvers) {
   const [overs, balls] = score.overs.split('.').map(Number);
@@ -57,7 +60,10 @@ export default function Scoreboard({ match, score, last, balls, connection, brie
   const stats = last && currentStats(balls, last);
   const other = match.teamA === score.team ? match.teamB : match.teamA;
   const left = ballsLeft(score, match.maxOvers);
-  const isLive = connection === 'live';
+  const connected = connection === 'live';
+  const isLive = connected && match.status === 'live';
+  const result = score.result ?? (match.status === 'finished' ? 'Ended early, no result' : null);
+  const longMatch = match.maxOvers > SHOWN_OVERS;
 
   return (
     <section
@@ -67,11 +73,11 @@ export default function Scoreboard({ match, score, last, balls, connection, brie
       <Batter className="pointer-events-none absolute bottom-0 left-0 hidden h-full md:block" />
 
       <div className="relative p-4 md:pl-72">
-        {!score.result && !brief && <Batter className="pointer-events-none absolute right-0 bottom-0 h-40 md:hidden" />}
+        {!result && !brief && <Batter className="pointer-events-none absolute right-0 bottom-0 h-40 md:hidden" />}
         <div className="relative flex flex-wrap items-center justify-between gap-2 text-sm">
           <p className="flex items-center gap-3">
             <span role="status" className={`rounded-md px-2 py-0.5 font-bold uppercase ${isLive ? 'bg-red-700' : 'bg-amber-300 text-navy-950'}`}>
-              {CONNECTION[connection]}
+              {connected ? STATUS[match.status] : CONNECTION[connection]}
             </span>
             {match.maxOvers}-over match
           </p>
@@ -93,8 +99,8 @@ export default function Scoreboard({ match, score, last, balls, connection, brie
           </div>
 
           <div className="md:border-x md:border-emerald-600/70 md:px-6 md:py-2 md:text-center">
-            {score.result ? (
-              <p className="max-w-52 text-lg font-bold text-amber-200">{score.result}</p>
+            {result ? (
+              <p className="max-w-52 text-lg font-bold text-amber-200">{result}</p>
             ) : (
               <p className="grid md:block">
                 <span className="font-semibold">{score.target ? 'Target' : 'Balls left'}</span>
@@ -130,9 +136,9 @@ export default function Scoreboard({ match, score, last, balls, connection, brie
               {stats.bowler.wickets}/{stats.bowler.runs} ({stats.bowler.overs})
             </span>
           </Stat>
-          <Stat label="Runs per over">
-            <span className="sr-only">{stats.overs.join(', ')}</span>
-            <RunBars overs={stats.overs} />
+          <Stat label={longMatch ? `Last ${SHOWN_OVERS} overs` : 'Runs per over'}>
+            <span className="sr-only">{stats.overs.slice(-SHOWN_OVERS).join(', ')}</span>
+            <RunBars overs={stats.overs.slice(-SHOWN_OVERS)} />
           </Stat>
         </dl>
       )}

@@ -34,7 +34,7 @@ function Table({ caption, head, rows }) {
   );
 }
 
-export default function Scorecard({ lastSeq }) {
+export default function Scorecard({ matchId, lastSeq }) {
   const [card, setCard] = useState(null);
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
@@ -42,13 +42,13 @@ export default function Scorecard({ lastSeq }) {
   // Refresh after every ball while this view is open.
   useEffect(() => {
     let old = false;
-    loadScorecard()
+    loadScorecard(matchId)
       .then((data) => !old && (setCard(data), setError('')))
       .catch((err) => !old && setError(err.message));
     return () => {
       old = true;
     };
-  }, [lastSeq, tries]);
+  }, [matchId, lastSeq, tries]);
 
   return (
     <Card id="card" title="Scorecard" icon={<ClipboardList aria-hidden="true" className="size-5 text-brand-600" />}>

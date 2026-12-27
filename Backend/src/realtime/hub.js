@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import { Ball, publicBall } from '../models/Ball.js';
 
 const HEARTBEAT_MS = 30_000;
+const QUIET_MS = 5000;
 const MAX_UNSENT_BYTES = 1024 * 1024;
 
 const ballsAfter = (matchId, since, upTo) =>
@@ -14,14 +15,35 @@ export class Hub {
   #wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   #rooms = new Map();
   #heartbeat;
+  #quietCheck;
 
-  constructor({ matchIds, keepRecent = 500 }) {
+  constructor({ matchIds = [], keepRecent = 500 } = {}) {
     this.keepRecent = keepRecent;
-    for (const id of matchIds) {
-      this.#rooms.set(id, { clients: new Set(), lastSeq: null, recent: [], queue: Promise.resolve() });
-    }
+    for (const id of matchIds) this.addRoom(id);
+    this.#quietCheck = setInterval(() => this.#fillSilence(), QUIET_MS);
+    this.#quietCheck.unref();
     this.#heartbeat = setInterval(() => this.#checkHeartbeats(), HEARTBEAT_MS);
     this.#heartbeat.unref();
+  }
+
+  /** Drops balls the admin took back, so they are not replayed. */
+  forget(id, seqs) {
+    const room = this.#rooms.get(id);
+    if (room) room.recent = room.recent.filter(({ ball }) => !seqs.includes(ball.seq));
+  }
+
+  addRoom(id) {
+    if (this.#rooms.has(id)) return;
+    this.#rooms.set(id, { clients: new Set(), lastSeq: null, recent: [], queue: Promise.resolve(), sentAt: 0 });
+  }
+
+  removeRoom(id) {
+    for (const { ws } of this.#rooms.get(id)?.clients ?? []) ws.close(1000, 'Match removed');
+    this.#rooms.delete(id);
+  }
+
+  roomIds() {
+    return [...this.#rooms.keys()];
   }
 
   /** Loads the latest balls into memory. Call before taking connections: after a restart every fan returns at once. */
@@ -61,8 +83,10 @@ export class Hub {
     });
   }
 
+  /** Fans on one match, or on all of them. */
   viewers(matchId) {
-    return this.#rooms.get(matchId)?.clients.size ?? 0;
+    if (matchId) return this.#rooms.get(matchId)?.clients.size ?? 0;
+    return [...this.#rooms.values()].reduce((total, room) => total + room.clients.size, 0);
   }
 
   async #join(ws, matchId, since) {
@@ -117,6 +141,7 @@ export class Hub {
   }
 
   #broadcast(room, message, seq = null) {
+    room.sentAt = Date.now();
     const data = JSON.stringify(message);
     for (const client of room.clients) {
       if (client.ws.readyState !== client.ws.OPEN) continue;
@@ -124,6 +149,18 @@ export class Hub {
       // A fan who can't keep up is dropped, and catches up when they reconnect.
       else if (client.ws.bufferedAmount > MAX_UNSENT_BYTES) client.ws.terminate();
       else this.#deliver(client, seq, data);
+    }
+  }
+
+  /** One message to every fan of every match. */
+  sendAll(message) {
+    for (const [matchId, room] of this.#rooms) this.#broadcast(room, { matchId, ...message });
+  }
+
+  /** A match waiting for its next ball still sends something, so the app knows it is connected. */
+  #fillSilence() {
+    for (const [matchId, room] of this.#rooms) {
+      if (Date.now() - room.sentAt >= QUIET_MS) this.#broadcast(room, { matchId, type: 'heartbeat' });
     }
   }
 
@@ -176,6 +213,7 @@ export class Hub {
 
   close() {
     clearInterval(this.#heartbeat);
+    clearInterval(this.#quietCheck);
     for (const { clients } of this.#rooms.values()) {
       for (const { ws } of clients) ws.close(1001, 'Server restarting');
     }

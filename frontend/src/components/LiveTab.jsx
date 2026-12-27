@@ -1,10 +1,9 @@
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { api } from '../api.js';
 import { ballLabel, ballLook, ballName, ballNumber, commentaryParts } from '../lib/cricket.js';
 import InningsSummary from './InningsSummary.jsx';
 import WicketAlerts from './WicketAlerts.jsx';
-import { Button, Card, ErrorText, Note } from './ui.jsx';
+import { Button, Card, Note } from './ui.jsx';
 
 const PAGE = 16;
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -35,31 +34,7 @@ function BallRow({ ball }) {
   );
 }
 
-function AdminControls() {
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function bowl(balls) {
-    setBusy(true);
-    setError('');
-    try {
-      await api('/matches/demo/simulate', { method: 'POST', body: { balls } });
-    } catch (err) {
-      setError(err.message);
-    }
-    setBusy(false);
-  }
-  return (
-    <Card id="admin" title="Admin">
-      <div className="flex flex-wrap gap-2">
-        <Button look="quiet" disabled={busy} onClick={() => bowl(1)}>Bowl 1 ball</Button>
-        <Button look="quiet" disabled={busy} onClick={() => bowl(6)}>Bowl 6 balls</Button>
-      </div>
-      <ErrorText>{error}</ErrorText>
-    </Card>
-  );
-}
-
-export default function LiveTab({ balls, last, summary, user, onSignIn, onRefresh, onScorecard }) {
+export default function LiveTab({ matchId, balls, last, summary, user, onSignIn, onRefresh, onScorecard }) {
   const [shown, setShown] = useState(PAGE);
   return (
     <>
@@ -106,8 +81,7 @@ export default function LiveTab({ balls, last, summary, user, onSignIn, onRefres
         </div>
       </Card>
       <InningsSummary summary={summary} />
-      <WicketAlerts user={user} onSignIn={onSignIn} />
-      {user?.role === 'admin' && <AdminControls />}
+      <WicketAlerts matchId={matchId} user={user} onSignIn={onSignIn} />
     </>
   );
 }

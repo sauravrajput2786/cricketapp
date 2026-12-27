@@ -3,12 +3,13 @@ import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import { HttpError, errorHandler } from './errors.js';
+import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 
 const FRONTEND = path.resolve(import.meta.dirname, '../../frontend/dist');
 
-export function createApp({ config, simulators, bus, llm, push }) {
+export function createApp({ config, matches, hub, bus, llm, push }) {
   const { jwtSecret } = config;
   const app = express();
   // Render sits in front of the app, so the real client IP is one hop away.
@@ -28,7 +29,8 @@ export function createApp({ config, simulators, bus, llm, push }) {
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.get('/api/push/key', (_req, res) => res.json({ publicKey: push.publicKey }));
   app.use('/api/auth', authRoutes({ jwtSecret }));
-  app.use('/api/matches', matchRoutes({ jwtSecret, simulators, bus, llm, push }));
+  app.use('/api/matches', matchRoutes({ jwtSecret, matches, bus, llm, push }));
+  app.use('/api/admin', adminRoutes({ jwtSecret, matches, hub, bus, llm }));
   app.use('/api', () => {
     throw new HttpError(404, 'Not found');
   });
