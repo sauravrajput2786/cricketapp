@@ -1,4 +1,4 @@
-import { currentStats, plural } from '../lib/cricket.js';
+import { ballLabel, ballLook, ballName, currentStats, plural, sameOver } from '../lib/cricket.js';
 import { Batter, TeamBadge } from './art.jsx';
 
 const CONNECTION = { live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting' };
@@ -16,6 +16,30 @@ function RunBars({ overs }) {
         <span key={i} className="w-3 rounded-t-sm bg-lime" style={{ height: `${Math.max(8, (runs / most) * 100)}%` }} />
       ))}
     </span>
+  );
+}
+
+/** Every ball of the current over, with empty circles for the legal balls still to come. */
+function ThisOver({ balls, last }) {
+  const over = balls.filter((ball) => sameOver(ball, last));
+  const toCome = last.inningsComplete ? 0 : 6 - over.filter((ball) => ball.legal).length;
+  const runs = over.reduce((total, ball) => total + ball.runs, 0);
+  return (
+    <div className="relative flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-emerald-600/70 bg-pitch px-4 py-3 md:ml-72 md:bg-transparent md:px-0">
+      <h3 className="font-semibold">Over {last.over + 1}</h3>
+      <ol aria-label="Balls in this over" className="flex flex-wrap gap-1.5">
+        {over.map((ball) => (
+          <li key={ball.seq} className={`grid h-9 min-w-9 place-items-center rounded-full px-1.5 font-bold ring-1 ring-white/40 ${ballLook(ball).circle}`}>
+            <span aria-hidden="true">{ballLabel(ball)}</span>
+            <span className="sr-only">{ballName(ball)}</span>
+          </li>
+        ))}
+        {Array.from({ length: toCome }, (_, i) => (
+          <li key={`next-${i}`} aria-hidden="true" className="size-9 rounded-full border-2 border-dashed border-emerald-500/70" />
+        ))}
+      </ol>
+      <p className="font-semibold tabular-nums">{plural(runs, 'run')}</p>
+    </div>
   );
 }
 
@@ -88,6 +112,8 @@ export default function Scoreboard({ match, score, last, balls, connection, brie
           </div>
         </div>
       </div>
+
+      {last && <ThisOver balls={balls} last={last} />}
 
       {last && !brief && (
         <dl className="relative grid grid-cols-2 gap-x-4 gap-y-3 border-t border-emerald-600/70 bg-pitch p-4 md:ml-72 md:grid-cols-[1fr_1fr_1fr_auto] md:bg-transparent md:py-3 md:pl-0">
