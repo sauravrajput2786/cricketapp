@@ -1,6 +1,6 @@
 {
-  "name": "CRICFLIX",
-  "short_name": "CRICFLIX",
+  "name": "Krikbuzz",
+  "short_name": "Krikbuzz",
   "description": "Live cricket scores, predictions and fan chat",
   "start_url": "/",
   "display": "standalone",

@@ -15,6 +15,7 @@ import Scorecard from './components/Scorecard.jsx';
 import Scoreboard from './components/Scoreboard.jsx';
 import { Loaded } from './components/ui.jsx';
 import { useMatch } from './hooks/useMatch.js';
+import { useScoreTitle } from './hooks/useScoreTitle.js';
 import { useWide } from './hooks/useWide.js';
 
 // [key, full name, short name for phones, icon]
@@ -118,6 +119,7 @@ function MatchPage({ matchId, onPick, onGone, user, setUser }) {
   const undone = live.match?.undone?.length ?? 0;
   useEffect(loadLists, [loadLists, live.connects, undone]);
 
+  useScoreTitle(live);
   const { last } = live;
   // Refresh the offline copy after each over, at a random moment so fans don't all ask at once.
   const overEnd = last?.overComplete ? last.seq : null;

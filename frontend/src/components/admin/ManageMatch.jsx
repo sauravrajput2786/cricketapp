@@ -1,6 +1,7 @@
 import { ArrowLeft, ExternalLink, Play, Square, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useMatch } from '../../hooks/useMatch.js';
+import { useScoreTitle } from '../../hooks/useScoreTitle.js';
 import { ballName, plural } from '../../lib/cricket.js';
 import Scoreboard from '../Scoreboard.jsx';
 import { Button, Card, ErrorText, Loaded, Note } from '../ui.jsx';
@@ -141,6 +142,7 @@ function ScorePad({ match, last, onChanged }) {
 
 export default function ManageMatch({ match, onChanged, go }) {
   const live = useMatch(match.id, () => {});
+  useScoreTitle(live);
   const { busy, error, run } = useAction(onChanged);
   const [ask, setAsk] = useState(null);
   const [starting, setStarting] = useState(false);

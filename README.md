@@ -1,4 +1,4 @@
-# Krikbuzz Live
+# Krikbuzz
 
 A real-time cricket match centre: live score, ball-by-ball feed, predictions, leaderboard, fan chat and "Ask the match".
 A simulator plays an endless demo match with id `demo`, one ball every 2.5 seconds.

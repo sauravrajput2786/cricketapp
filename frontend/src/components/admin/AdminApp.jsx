@@ -1,6 +1,7 @@
 import { LayoutDashboard, LogOut, MessageCircle, ShieldCheck, Shirt, Trophy, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, getToken, setToken } from '../../api.js';
+import { BRAND } from '../../brand.js';
 import { Logo } from '../art.jsx';
 import AuthForm from '../AuthForm.jsx';
 import { Button, ErrorText } from '../ui.jsx';
@@ -64,7 +65,7 @@ export default function AdminApp() {
   const [{ page, id }, setPage] = useState(readHash);
 
   useEffect(() => {
-    document.title = 'Admin panel';
+    document.title = `Admin panel | ${BRAND.first}${BRAND.second}`;
     const onHash = () => {
       setPage(readHash());
       scrollTo({ top: 0 });
