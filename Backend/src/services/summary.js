@@ -24,7 +24,7 @@ numbers exactly as given, and add no new facts. Reply with JSON only: {"highligh
 /** Uses the commentary model, so the main one keeps its daily requests for chat checks and Ask. */
 export async function writeSummary({ innings, llm, match, useAi = true }) {
   const facts = factSummary(innings);
-  if (!useAi || !llm.available('commentary')) return facts;
+  if (!useAi || !llm.available('commentary', { keep: match.loops ? 60 : 5 })) return facts;
   try {
     const ai = await llm.completeJson({
       use: 'commentary',

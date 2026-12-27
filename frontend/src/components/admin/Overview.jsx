@@ -15,7 +15,7 @@ export default function Overview({ go }) {
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[
                 ['Fans watching', s.watching], ['Fan accounts', s.fans], ['Predictions', s.predictions],
-                ['Chat messages', s.messages], ['Blocked fans', s.blocked], ['AI', s.ai ? 'Working' : 'Off or resting'],
+                ['Chat messages', s.messages], ['Blocked fans', s.blocked], ['AI', s.ai ? 'Working' : 'Off or resting'], ['AI commentary lines', s.aiLines],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-xl bg-slate-100 p-3">
                   <dt className="text-sm text-slate-600">{label}</dt>

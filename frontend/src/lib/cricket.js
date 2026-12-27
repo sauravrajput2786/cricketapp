@@ -2,17 +2,18 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const overLabel = ({ innings, over }) => `Over ${over + 1}, innings ${innings}`;
 export const sameOver = (a, b) => a.game === b.game && a.innings === b.innings && a.over === b.over;
 
+export const WICKETS = { bowled: 'Bowled', caught: 'Caught', lbw: 'LBW', runout: 'Run out', stumped: 'Stumped', hitwicket: 'Hit wicket' };
 const EXTRAS = { wide: 'Wd', noball: 'Nb', bye: 'B', legbye: 'Lb' };
 
 /** Short label for a ball, like "4", "W" or "Wd". */
 export function ballLabel(ball) {
-  if (ball.wicket) return 'W';
+  if (ball.wicket) return `${ball.runs || ''}W`;
   if (ball.extraType) return `${ball.runs > 1 ? ball.runs : ''}${EXTRAS[ball.extraType]}`;
   return String(ball.runs);
 }
 
 export function ballName(ball) {
-  if (ball.wicket) return 'Wicket';
+  if (ball.wicket) return `${WICKETS[ball.wicketKind] ?? 'Wicket'}${ball.runs ? ` + ${plural(ball.runs, 'run')}` : ''}`;
   const extra = { wide: 'Wide', noball: 'No-ball', bye: 'Bye', legbye: 'Leg bye' }[ball.extraType];
   return extra ?? plural(ball.runs, 'run');
 }
@@ -42,16 +43,20 @@ export function commentaryParts(ball) {
 /** Numbers for the scoreboard, worked out from the balls of the current innings. */
 export function currentStats(balls, last) {
   const innings = balls.filter((b) => b.game === last.game && b.innings === last.innings);
-  const faced = innings.filter((b) => b.striker === last.striker);
   const bowled = innings.filter((b) => b.bowler === last.bowler);
   const legal = bowled.filter((b) => b.legal).length;
   const sum = (list, key) => list.reduce((total, b) => total + b[key], 0);
+  const batter = (name) => {
+    const faced = innings.filter((b) => b.striker === name);
+    return { runs: sum(faced, 'batRuns'), balls: faced.filter((b) => b.extraType !== 'wide').length };
+  };
   const overs = [];
   for (const b of innings) overs[b.over] = (overs[b.over] ?? 0) + b.runs;
   return {
-    batter: { runs: sum(faced, 'batRuns'), balls: faced.filter((b) => b.extraType !== 'wide').length },
+    batter: batter(last.striker),
+    otherEnd: batter(last.nonStriker),
     bowler: {
-      wickets: bowled.filter((b) => b.wicket).length,
+      wickets: bowled.filter((b) => b.wicket && b.wicketKind !== 'runout').length,
       runs: sum(bowled.filter((b) => b.extraType !== 'bye' && b.extraType !== 'legbye'), 'runs'),
       overs: `${Math.floor(legal / 6)}.${legal % 6}`,
     },

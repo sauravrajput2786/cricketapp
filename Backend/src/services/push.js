@@ -40,7 +40,7 @@ export class Push {
     if (!this.publicKey) return;
     const payload = JSON.stringify({
       title: `Wicket! ${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets}`,
-      body: `${ball.striker} is out to ${ball.bowler} (${ball.score.overs} ov)`,
+      body: `${ball.playerOut ?? ball.striker} is ${ball.wicketKind === 'runout' ? 'run out' : `out to ${ball.bowler}`} (${ball.score.overs} ov)`,
     });
     const subscriptions = await PushSubscription.find({ matchId: ball.matchId }).lean();
     for (let i = 0; i < subscriptions.length; i += 50) {

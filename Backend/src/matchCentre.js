@@ -10,6 +10,7 @@ import { Leader } from './realtime/leader.js';
 import { Commentator } from './services/commentary.js';
 import { Llm } from './services/llm.js';
 import { Matches } from './services/matches.js';
+import { PhraseBook } from './services/phraseBook.js';
 import { leaderboard, settle } from './services/predictions.js';
 import { Push } from './services/push.js';
 import { scorecard } from './services/stats.js';
@@ -23,6 +24,7 @@ export function createMatchCentre({ config, match, intervalMs, llm = new Llm(con
   const bus = new Bus({ redisUrl: config.redisUrl, channel: config.redisChannel });
   const hub = new Hub();
   const push = new Push(config.push);
+  const phraseBook = new PhraseBook({ llm });
   const jobs = new Set();
   const settling = new Map(); // match id -> the scoring that is running
 
@@ -69,6 +71,7 @@ export function createMatchCentre({ config, match, intervalMs, llm = new Llm(con
   function onBall(ball) {
     bus.publish(publicBall(ball));
     inBackground('Commentary', () => commentate(ball));
+    if (someoneIsWatching(ball.matchId)) inBackground('Commentary lines', () => phraseBook.refresh());
     if (ball.overComplete || ball.inningsComplete) inBackground('Scoring predictions', () => settlePredictions(ball.matchId));
     if (ball.inningsComplete) inBackground('Innings summary', () => summarise(ball));
     if (ball.wicket) inBackground('Wicket notification', () => push.wicket(ball));
@@ -90,7 +93,7 @@ export function createMatchCentre({ config, match, intervalMs, llm = new Llm(con
         undoneSeq: each.loops ? undefined : async () => Math.max(0, ...((await Match.findById(each.id, 'undone').lean())?.undone ?? [])),
         isLive: each.loops ? undefined : async () => Boolean(await Match.exists({ _id: each.id, status: 'live' })),
       }),
-      commentator: new Commentator({ llm, match: each }),
+      commentator: new Commentator({ llm, match: each, phraseBook }),
     }),
     scoringDone: settlePredictions,
   });
@@ -116,7 +119,7 @@ export function createMatchCentre({ config, match, intervalMs, llm = new Llm(con
     if (!isLocal && event.type === 'ball') matches.get(event.matchId)?.simulator.observe(event);
   });
 
-  const app = createApp({ config, matches, hub, bus, llm, push });
+  const app = createApp({ config, matches, hub, bus, llm, phraseBook, push });
   const server = createServer(app);
   hub.attach(server);
 

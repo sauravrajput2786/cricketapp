@@ -55,6 +55,10 @@ const summarySchema = new Schema(
 summarySchema.index({ matchId: 1, game: 1, innings: 1 }, { unique: true });
 export const InningsSummary = mongoose.model('InningsSummary', summarySchema);
 
+// One row with the commentary lines written by the AI. See services/phraseBook.js.
+const linesSchema = new Schema({ _id: String, lines: Schema.Types.Mixed, updatedAt: Date }, { versionKey: false });
+export const CommentaryLines = mongoose.model('CommentaryLines', linesSchema);
+
 const pushSchema = new Schema(
   {
     endpoint: { type: String, required: true, unique: true },
@@ -67,4 +71,4 @@ const pushSchema = new Schema(
 pushSchema.index({ matchId: 1 });
 export const PushSubscription = mongoose.model('PushSubscription', pushSchema);
 
-export const allModels = [User, Match, Team, Ball, Prediction, ChatMessage, InningsSummary, PushSubscription];
+export const allModels = [User, Match, Team, Ball, Prediction, ChatMessage, InningsSummary, CommentaryLines, PushSubscription];

@@ -123,13 +123,18 @@ export default function Scoreboard({ match, score, last, balls, connection, brie
 
       {last && !brief && (
         <dl className="relative grid grid-cols-2 gap-x-4 gap-y-3 border-t border-emerald-600/70 bg-pitch p-4 md:ml-72 md:grid-cols-[1fr_1fr_1fr_auto] md:bg-transparent md:py-3 md:pl-0">
-          <Stat label={last.wicket ? 'Out' : 'Batter'}>
+          <Stat label={last.wicket && last.playerOut !== last.nonStriker ? 'Out' : 'Batter'}>
             {last.striker}
             <span className="font-normal">
               {stats.batter.runs} ({stats.batter.balls})
             </span>
           </Stat>
-          <Stat label="Other end">{last.nonStriker}</Stat>
+          <Stat label={last.playerOut === last.nonStriker ? 'Other end, out' : 'Other end'}>
+            {last.nonStriker}
+            <span className="font-normal">
+              {stats.otherEnd.runs} ({stats.otherEnd.balls})
+            </span>
+          </Stat>
           <Stat label="Bowler">
             {last.bowler}
             <span className="font-normal">

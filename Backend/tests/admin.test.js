@@ -197,6 +197,32 @@ describe('matches', () => {
     await discard(id);
   });
 
+  it('let the admin pick batters and the kind of wicket, and remember them', async () => {
+    const { id } = await liveMatch({ overs: 5 });
+    const names = teams[0].players;
+    const ball = (body) => call('post', `matches/${id}/ball`, { type: 'run', runs: 0, ...body });
+    await ball({ striker: names[4], nonStriker: names[3] }).expect(201);
+    await ball({ striker: names[0] }).expect(409);
+    await ball({ striker: { $ne: 1 } }).expect(400);
+    await ball({ type: 'wicket', kind: 'magic' }).expect(400);
+    const out = (await ball({ type: 'wicket', kind: 'runout', runs: 2, out: 'nonStriker' }).expect(201)).body.ball;
+    expect(out).toMatchObject({ playerOut: names[3], wicketKind: 'runout', runs: 2 });
+    await ball({ striker: names[4], nonStriker: names[9] }).expect(201);
+    await ball({ type: 'wicket', kind: 'caught' }).expect(201);
+    const [card] = (await ctx.api().get(`/api/matches/${id}/scorecard`)).body.innings;
+    expect(card.batting.map((b) => [b.name, b.runs, b.howOut])).toEqual([
+      [names[4], 2, `caught, b ${out.bowler}`], [names[3], 0, 'run out'], [names[9], 0, undefined],
+    ]);
+    expect(card.bowling[0].wickets).toBe(1); // not for the run out
+    const { next } = await publicMatch(id);
+    expect(next).toMatchObject({ striker: names[0], nonStriker: names[9], settled: [names[9]] });
+    const restarted = buildCentre();
+    await restarted.matches.sync();
+    expect((await restarted.matches.list()).find((m) => m.id === id).next).toEqual(next);
+    await restarted.close();
+    await discard(id);
+  });
+
   it('take back the last ball everywhere', async () => {
     const { id } = await liveMatch({ overs: 2 });
     const fan = await ctx.fan();

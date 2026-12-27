@@ -2,6 +2,14 @@ import { formatOvers, runRate } from '../engine/scoring.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** How a batter got out, like on a paper scorecard. */
+function howOut({ wicketKind, bowler }) {
+  return {
+    bowled: `b ${bowler}`, caught: `caught, b ${bowler}`, lbw: `lbw b ${bowler}`, stumped: `stumped, b ${bowler}`,
+    hitwicket: `hit wicket b ${bowler}`, runout: 'run out',
+  }[wicketKind] ?? `out, b ${bowler}`;
+}
+
 /** Build the full scorecard of one game from its balls. All stats in the app come from here. */
 export function scorecard(balls) {
   const innings = [];
@@ -38,10 +46,14 @@ export function scorecard(balls) {
     inn.extras += ball.extras;
 
     if (ball.wicket) {
-      striker.out = true;
-      bowler.wickets += 1;
+      const gone = batter(ball.playerOut ?? ball.striker);
+      gone.out = true;
+      gone.howOut = howOut(ball);
+      if (ball.wicketKind !== 'runout') bowler.wickets += 1;
       over.wickets += 1;
-      inn.lastWicket = { batter: ball.striker, runs: striker.runs, balls: striker.balls, bowler: ball.bowler, overs: ball.score.overs };
+      inn.lastWicket = {
+        batter: gone.name, runs: gone.runs, balls: gone.balls, bowler: ball.bowler, kind: ball.wicketKind, overs: ball.score.overs,
+      };
     }
     inn.score = ball.score;
     inn.complete = ball.inningsComplete;

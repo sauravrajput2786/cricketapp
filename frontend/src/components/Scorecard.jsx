@@ -70,7 +70,7 @@ export default function Scorecard({ matchId, lastSeq }) {
                     caption={`${inn.team} batting`}
                     head={['Batter', 'R', 'B', '4s', '6s', 'SR']}
                     rows={inn.batting.map((b) => [
-                      `${b.name}${b.out ? '' : ' *'}`,
+                      `${b.name}${b.out ? ` (${b.howOut ?? 'out'})` : ' *'}`,
                       b.runs,
                       b.balls,
                       b.fours,

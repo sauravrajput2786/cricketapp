@@ -9,7 +9,7 @@ import { matchRoutes } from './routes/matches.js';
 
 const FRONTEND = path.resolve(import.meta.dirname, '../../frontend/dist');
 
-export function createApp({ config, matches, hub, bus, llm, push }) {
+export function createApp({ config, matches, hub, bus, llm, phraseBook, push }) {
   const { jwtSecret } = config;
   const app = express();
   // Render sits in front of the app, so the real client IP is one hop away.
@@ -30,7 +30,7 @@ export function createApp({ config, matches, hub, bus, llm, push }) {
   app.get('/api/push/key', (_req, res) => res.json({ publicKey: push.publicKey }));
   app.use('/api/auth', authRoutes({ jwtSecret }));
   app.use('/api/matches', matchRoutes({ jwtSecret, matches, bus, llm, push }));
-  app.use('/api/admin', adminRoutes({ jwtSecret, matches, hub, bus, llm }));
+  app.use('/api/admin', adminRoutes({ jwtSecret, matches, hub, bus, llm, phraseBook }));
   app.use('/api', () => {
     throw new HttpError(404, 'Not found');
   });

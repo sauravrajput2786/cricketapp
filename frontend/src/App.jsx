@@ -130,7 +130,7 @@ function MatchPage({ matchId, onPick, onGone, user, setUser }) {
   // Tell screen readers about big moments only, not every ball.
   const news =
     last && (last.wicket || last.overComplete || last.inningsComplete)
-      ? `${last.wicket ? `Wicket, ${last.striker} is out. ` : ''}${last.battingTeam} ${last.score.runs} for ${last.score.wickets} after ${last.score.overs} overs. ${last.score.result ?? ''}`
+      ? `${last.wicket ? `Wicket, ${last.playerOut ?? last.striker} is out. ` : ''}${last.battingTeam} ${last.score.runs} for ${last.score.wickets} after ${last.score.overs} overs. ${last.score.result ?? ''}`
       : '';
 
   const wide = useWide();

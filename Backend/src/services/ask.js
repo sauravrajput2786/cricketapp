@@ -65,7 +65,7 @@ const answers = {
   at_crease: ({ last }) =>
     last.inningsComplete
       ? 'Nobody is batting right now: the innings is over.'
-      : `On the last ball, ${last.bowler} bowled to ${last.striker}${last.wicket ? ', who got out' : ''}. ${last.nonStriker} was at the other end.`,
+      : `On the last ball, ${last.bowler} bowled to ${last.striker}${last.wicket && last.playerOut !== last.nonStriker ? ', who got out' : ''}. ${last.nonStriker} was at the other end${last.playerOut === last.nonStriker ? ', and was run out' : ''}.`,
   run_rate: ({ last }) => `${last.battingTeam}'s run rate is ${last.score.runRate}.`,
   chase({ last, match }) {
     const { target, runs, result } = last.score;
@@ -77,11 +77,11 @@ const answers = {
     return `${last.battingTeam} need ${plural(need, 'run')} from ${plural(left, 'ball')} to reach ${target}. Required run rate: ${Math.round((need / left) * 600) / 100}.`;
   },
   last_ball: ({ last }) =>
-    `Last ball (${last.score.overs}): ${last.bowler} to ${last.striker}, ${last.wicket ? 'wicket' : `${plural(last.runs, 'run')}${last.extraType ? ` (${{ wide: 'wide', noball: 'no-ball', bye: 'bye', legbye: 'leg bye' }[last.extraType]})` : ''}`}.`,
+    `Last ball (${last.score.overs}): ${last.bowler} to ${last.striker}, ${last.wicket ? `wicket${last.playerOut ? `, ${last.playerOut} out` : ''}${last.runs ? `, ${plural(last.runs, 'run')}` : ''}` : `${plural(last.runs, 'run')}${last.extraType ? ` (${{ wide: 'wide', noball: 'no-ball', bye: 'bye', legbye: 'leg bye' }[last.extraType]})` : ''}`}.`,
   last_wicket({ innings }) {
     const wicket = [...innings].reverse().find((i) => i.lastWicket)?.lastWicket;
     if (!wicket) return 'No wickets have fallen in this match yet.';
-    return `The last wicket was ${wicket.batter}, out for ${wicket.runs} off ${plural(wicket.balls, 'ball')}, bowling by ${wicket.bowler}, at ${wicket.overs} overs.`;
+    return `The last wicket was ${wicket.batter}, ${wicket.kind === 'runout' ? 'run out' : 'out'} for ${wicket.runs} off ${plural(wicket.balls, 'ball')}, ${wicket.kind === 'runout' ? '' : `bowling by ${wicket.bowler}, `}at ${wicket.overs} overs.`;
   },
   this_over({ innings, last }) {
     const over = innings.at(-1).overs.at(-1);

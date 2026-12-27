@@ -82,10 +82,13 @@ describe('AI guardrails', () => {
   });
 
   it('falls back when the AI lies, fails or nobody is watching', async () => {
-    const [ball] = play('one');
+    const [ball] = play('four');
     const line = templateCommentary(ball);
-    const write = (reply, useAi = true) => new Commentator({ llm: fakeLlm(reply), match: demoMatch }).write(ball, { useAi });
+    const match = { ...demoMatch, loops: false };
+    const write = (reply, useAi = true, options) => new Commentator({ llm: fakeLlm(reply), match, ...options }).write(ball, { useAi });
     expect(await write(() => 'Aarav nudges it away.')).toBe('Aarav nudges it away.');
+    // The endless demo uses ready lines, or it would use up every request.
+    expect(await write(() => 'Aarav nudges it away.', true, { match: demoMatch })).toBe(line);
     expect(await write(() => 'Aarav reaches 99!')).toBe(line);
     expect(await write(() => { throw new Error('timeout'); })).toBe(line);
     expect(await write(() => 'Aarav nudges it away.', false)).toBe(line);

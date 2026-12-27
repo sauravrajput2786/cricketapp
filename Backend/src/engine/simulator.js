@@ -1,6 +1,6 @@
 import { HttpError } from '../errors.js';
 import { Ball } from '../models/Ball.js';
-import { applyBall, checkBowler, checkOutcome, createGame, scoreOf, upNext } from './scoring.js';
+import { applyBall, checkOutcome, checkPlayers, createGame, scoreOf, upNext } from './scoring.js';
 
 // [outcome, weight]. Weights add up to 100, so each one is a percentage.
 const OUTCOMES = [
@@ -10,7 +10,9 @@ const OUTCOMES = [
   [{ type: 'run', runs: 3 }, 1],
   [{ type: 'run', runs: 4 }, 12],
   [{ type: 'run', runs: 6 }, 7],
-  [{ type: 'wicket', runs: 0 }, 6],
+  [{ type: 'wicket', runs: 0, kind: 'caught' }, 3],
+  [{ type: 'wicket', runs: 0, kind: 'bowled' }, 2],
+  [{ type: 'wicket', runs: 0, kind: 'lbw' }, 1],
   [{ type: 'wide', runs: 0 }, 4],
   [{ type: 'noball', runs: 0 }, 1],
   [{ type: 'bye', runs: 1 }, 1],
@@ -55,7 +57,7 @@ export class Simulator {
     let state = this.#newGame(last?.game ?? 1);
     if (last) {
       const balls = await Ball.find({ matchId: this.match.id, game: last.game }).sort({ seq: 1 }).lean();
-      for (const ball of balls) state = applyBall(state, ball.outcome, ball.bowler).state;
+      for (const ball of balls) state = applyBall(state, ball.outcome, ball).state;
     }
     this.#state = state;
     this.#lastSeq = Math.max(last?.seq ?? 0, await this.undoneSeq());
@@ -74,8 +76,8 @@ export class Simulator {
     this.#state = null;
   }
 
-  /** Bowl one ball, random unless `outcome` is given. Calls are queued, so the timer and an admin can never clash. */
-  async bowl(outcome, bowler) {
+  /** Bowl one ball, random unless `outcome` is given. `picked` can name the bowler and batters. Calls are queued, so the timer and an admin can never clash. */
+  async bowl(outcome, picked) {
     if (outcome) {
       try {
         checkOutcome(outcome);
@@ -83,7 +85,7 @@ export class Simulator {
         throw new HttpError(400, err.message);
       }
     }
-    return this.exclusive(() => this.#bowlNow(outcome, bowler));
+    return this.exclusive(() => this.#bowlNow(outcome, picked));
   }
 
   /** Called when another server has bowled, so this one reloads before it bowls or reports a score. */
@@ -91,19 +93,17 @@ export class Simulator {
     if (ball.seq > this.#lastSeq) this.#state = null;
   }
 
-  async #bowlNow(outcome, bowler, attempt = 1) {
+  async #bowlNow(outcome, picked = {}, attempt = 1) {
     if (!(await this.isLive())) throw new HttpError(409, 'This match is not live');
     if (!this.#state) await this.load();
     if (this.#state.matchComplete && !this.match.loops) throw new HttpError(409, 'This match is over');
     const current = this.#state.matchComplete ? this.#newGame(this.#state.game + 1) : this.#state;
-    if (bowler) {
-      try {
-        checkBowler(current, bowler);
-      } catch (err) {
-        throw new HttpError(409, err.message);
-      }
+    try {
+      checkPlayers(current, picked);
+    } catch (err) {
+      throw new HttpError(409, err.message);
     }
-    const { state, ball } = applyBall(current, outcome ?? randomOutcome(this.rng), bowler);
+    const { state, ball } = applyBall(current, outcome ?? randomOutcome(this.rng), picked);
     const record = {
       matchId: this.match.id,
       seq: this.#lastSeq + 1,
@@ -117,7 +117,7 @@ export class Simulator {
       // We can't be sure whether it was saved, so reload before the next ball.
       this.#state = null;
       // Another server took this seq first: catch up and bowl the next one.
-      if (err.code === 11000 && attempt < 4) return this.#bowlNow(outcome, bowler, attempt + 1);
+      if (err.code === 11000 && attempt < 4) return this.#bowlNow(outcome, picked, attempt + 1);
       throw err;
     }
 

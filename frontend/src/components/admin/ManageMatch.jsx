@@ -4,6 +4,7 @@ import { useMatch } from '../../hooks/useMatch.js';
 import { ballName, plural } from '../../lib/cricket.js';
 import Scoreboard from '../Scoreboard.jsx';
 import { Button, Card, ErrorText, Loaded, Note } from '../ui.jsx';
+import WicketDialog from './WicketDialog.jsx';
 import StartDialog, { BatsFirst } from './StartDialog.jsx';
 import { Confirm, Field, Switch, fieldLook, useAction } from './parts.jsx';
 
@@ -33,14 +34,38 @@ function UndoBall({ match, last, onChanged }) {
 function ScorePad({ match, last, onChanged }) {
   const { busy, error, run } = useAction(onChanged);
   const [extraRuns, setExtraRuns] = useState(0);
-  const [picked, setPicked] = useState(null); // a bowler, until the next ball
+  const [picked, setPicked] = useState({}); // bowler, striker and nonStriker, until the next ball
+  const [wicket, setWicket] = useState(false);
   const { next, players } = match;
-  const bowlers = players[next?.bowlingTeam] ?? [];
-  const bowler = bowlers.includes(picked) && picked !== next.resting ? picked : next?.bowler;
-  const add = async (type, runs = 0) => {
-    if (await run(`/admin/matches/${match.id}/ball`, 'POST', { type, runs, ...(bowler === picked && { bowler }) })) {
+  const now = { ...next, ...picked };
+  const pick = (change) => setPicked({ ...picked, ...change });
+  const whyNot = (name) =>
+    name === next.resting ? ' (bowled the last over)' : next.spent.includes(name) ? ' (has bowled all their overs)' : '';
+
+  /** A batter who has faced a ball stays in, so only a new batter's place has the whole team in its list. */
+  function batterSelect(label, end, otherEnd) {
+    const isNew = !next.settled.includes(now[end]);
+    const others = isNew ? players[next.battingTeam].filter((name) => !next.batted.includes(name)) : [];
+    const names = [...new Set([now[end], now[otherEnd], ...others])];
+    return (
+      <Field label={label}>
+        <select
+          value={now[end]}
+          disabled={busy}
+          onChange={({ target: { value } }) => pick(value === now[otherEnd] ? { [end]: value, [otherEnd]: now[end] } : { [end]: value })}
+          className={fieldLook}
+        >
+          {names.map((name) => (
+            <option key={name} value={name}>{name}{name === now[otherEnd] ? ' (swap ends)' : ''}</option>
+          ))}
+        </select>
+      </Field>
+    );
+  }
+  const add = async (type, runs = 0, details = {}) => {
+    if (await run(`/admin/matches/${match.id}/ball`, 'POST', { type, runs, ...details, ...picked })) {
       setExtraRuns(0);
-      setPicked(null);
+      setPicked({});
     }
   };
   return (
@@ -52,19 +77,18 @@ function ScorePad({ match, last, onChanged }) {
       </p>
       <div className="grid gap-4">
         {next && (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {batterSelect(`On strike (${next.battingTeam})`, 'striker', 'nonStriker')}
+            {batterSelect('Other end', 'nonStriker', 'striker')}
             <Field label={`Bowler (${next.bowlingTeam})`}>
-              <select value={bowler} disabled={busy} onChange={(e) => setPicked(e.target.value)} className={fieldLook}>
-                {bowlers.map((name) => (
-                  <option key={name} value={name} disabled={name === next.resting}>
-                    {name}{name === next.resting ? ' (bowled the last over)' : ''}
+              <select value={now.bowler} disabled={busy} onChange={(e) => pick({ bowler: e.target.value })} className={fieldLook}>
+                {players[next.bowlingTeam].map((name) => (
+                  <option key={name} value={name} disabled={Boolean(whyNot(name))}>
+                    {name}{whyNot(name)}
                   </option>
                 ))}
               </select>
             </Field>
-            <p className="self-end text-sm text-slate-600">
-              Batting: <strong className="text-navy-950">{next.striker}</strong>, with {next.nonStriker} at the other end
-            </p>
           </div>
         )}
         <div role="group" aria-label="Runs off the bat" className="grid grid-cols-4 gap-2 sm:grid-cols-8">
@@ -73,7 +97,7 @@ function ScorePad({ match, last, onChanged }) {
               {n}
             </Button>
           ))}
-          <Button look="danger" disabled={busy} aria-label="Wicket" onClick={() => add('wicket')} className="min-h-14 text-xl">
+          <Button look="danger" disabled={busy} aria-label="Wicket" onClick={() => setWicket(true)} className="min-h-14 text-xl">
             W
           </Button>
         </div>
@@ -99,7 +123,18 @@ function ScorePad({ match, last, onChanged }) {
         {last && `Last ball: ${ballName(last)}. ${last.bowler} to ${last.striker}.`}
       </p>
       <ErrorText>{error}</ErrorText>
-      <UndoBall match={match} last={last} onChanged={onChanged} />
+      <UndoBall match={match} last={last} onChanged={async () => { setPicked({}); await onChanged(); }} />
+      {wicket && next && (
+        <WicketDialog
+          striker={now.striker}
+          nonStriker={now.nonStriker}
+          onClose={() => setWicket(false)}
+          onAdd={({ runs = 0, ...details }) => {
+            setWicket(false);
+            add('wicket', runs, details);
+          }}
+        />
+      )}
     </Card>
   );
 }

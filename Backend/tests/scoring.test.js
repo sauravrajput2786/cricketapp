@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyBall, createGame, formatOvers, runRate } from '../src/engine/scoring.js';
+import { applyBall, checkPlayers, createGame, formatOvers, runRate, upNext } from '../src/engine/scoring.js';
 import { randomOutcome } from '../src/engine/simulator.js';
 
 const team = (name) => ({
@@ -117,5 +117,64 @@ describe('scoring', () => {
       if (!state.result) problems.push({ game, result: state.result });
     }
     expect(problems).toEqual([]);
+  });
+});
+
+describe('wickets and players', () => {
+  const runOut = (runs, out) => ({ type: 'wicket', kind: 'runout', runs, out });
+  const full = [team('IND'), team('PAK')].map((t) => ({ ...t, bowlers: t.players.slice(6) }));
+  const start = (options) => newGame({ teams: full, ...options });
+
+  it('gives a run out its runs, and the right batter out', () => {
+    const { state, last } = play(start(), [run(0), runOut(1, 'nonStriker')]);
+    expect(last).toMatchObject({ runs: 1, batRuns: 1, extras: 0, wicketKind: 'runout', playerOut: 'IND2', score: { runs: 1, wickets: 1 } });
+    // They crossed once, so the new batter comes in on strike.
+    expect(upNext(state)).toMatchObject({ striker: 'IND3', nonStriker: 'IND1', settled: ['IND1'], batted: ['IND1', 'IND2'] });
+  });
+
+  it('refuses impossible wickets', () => {
+    for (const bad of [
+      { type: 'wicket', kind: 'bowled', runs: 1 }, { type: 'wicket', kind: 'lbw', out: 'nonStriker' }, { type: 'wicket', kind: 'lost' },
+      runOut(4), runOut(0, 'umpire'), { type: 'run', runs: 1, kind: 'bowled' },
+    ]) {
+      expect(() => applyBall(start(), bad)).toThrow();
+    }
+  });
+
+  it('lets openers and the next batter be picked, but nobody who is out', () => {
+    const openers = { striker: 'IND5', nonStriker: 'IND4' };
+    expect(() => checkPlayers(start(), openers)).not.toThrow();
+    const first = applyBall(start(), wicket, openers);
+    expect(first.ball).toMatchObject({ striker: 'IND5', nonStriker: 'IND4', playerOut: 'IND5' });
+    expect(upNext(first.state)).toMatchObject({ striker: 'IND1', nonStriker: 'IND4' });
+    const check = (picked) => () => checkPlayers(first.state, picked);
+    expect(check({ striker: 'IND9' })).not.toThrow();
+    expect(check({ striker: 'IND5' })).toThrow('already out');
+    expect(check({ nonStriker: 'IND9' })).toThrow('IND4 is still batting');
+    expect(check({ striker: 'PAK1' })).toThrow('not in the batting team');
+    expect(check({ striker: 'IND4', nonStriker: 'IND4' })).toThrow('two different');
+    // Picking the player at the other end swaps the ends.
+    expect(applyBall(first.state, run(0), { striker: 'IND4' }).ball).toMatchObject({ striker: 'IND4', nonStriker: 'IND1' });
+  });
+
+  it('keeps every bowler within their overs, picked or not', () => {
+    let state = start({ maxOvers: 10 }); // 2 overs each
+    const overOf = (bowler) => { for (let i = 0; i < 6; i += 1) state = applyBall(state, run(0), { bowler }).state; };
+    overOf('PAK1');
+    overOf('PAK2');
+    overOf('PAK1');
+    overOf('PAK3');
+    expect(upNext(state).spent).toEqual(['PAK1']);
+    expect(() => checkPlayers(state, { bowler: 'PAK1' })).toThrow('all 2 of their overs');
+    expect(() => checkPlayers(state, { bowler: 'PAK2' })).not.toThrow();
+
+    let auto = start({ maxOvers: 20 });
+    const overs = {};
+    while (!auto.inningsComplete) {
+      const next = applyBall(auto, run(0));
+      auto = next.state;
+      if (next.ball.overComplete) overs[next.ball.bowler] = (overs[next.ball.bowler] ?? 0) + 1;
+    }
+    expect(Object.values(overs)).toEqual([4, 4, 4, 4, 4]);
   });
 });

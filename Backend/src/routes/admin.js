@@ -12,7 +12,7 @@ import { deleteUser, searchUsers, updateUser } from '../services/users.js';
 const text = (value) => (typeof value === 'string' ? value : '');
 
 /** Everything the admin panel uses. Every route here is for admins only. */
-export function adminRoutes({ jwtSecret, matches, hub, bus, llm }) {
+export function adminRoutes({ jwtSecret, matches, hub, bus, llm, phraseBook }) {
   const router = Router();
   router.use(requireAuth(jwtSecret), requireAdmin);
 
@@ -25,7 +25,7 @@ export function adminRoutes({ jwtSecret, matches, hub, bus, llm }) {
       User.countDocuments({ role: 'fan' }), ChatMessage.estimatedDocumentCount(),
       Prediction.estimatedDocumentCount(), User.countDocuments({ chatBlockedAt: { $ne: null } }),
     ]);
-    res.json({ fans, messages, predictions, blocked, watching: hub.viewers(), ai: llm.available() });
+    res.json({ fans, messages, predictions, blocked, watching: hub.viewers(), ai: llm.available(), aiLines: phraseBook.size });
   });
 
   // Matches
@@ -48,11 +48,14 @@ export function adminRoutes({ jwtSecret, matches, hub, bus, llm }) {
     await matches.remove(req.params.id);
     res.json({ deleted: true });
   });
-  // Adds one ball with the result the admin picked. Body: { type, runs, bowler }, bowler is optional.
+  // Adds one ball with the result the admin picked. Body: { type, runs }, and for a wicket { kind, out }.
+  // `bowler`, `striker` and `nonStriker` are optional player names.
   router.post('/matches/:id/ball', async (req, res) => {
-    const { type, runs = 0, bowler } = req.body ?? {};
-    if (bowler !== undefined && typeof bowler !== 'string') throw new HttpError(400, 'bowler must be a player name');
-    res.status(201).json({ ball: publicBall(await knownMatch(req.params.id).simulator.bowl({ type, runs }, bowler)) });
+    const { type, runs = 0, kind, out, bowler, striker, nonStriker } = req.body ?? {};
+    if ([bowler, striker, nonStriker].some((name) => name !== undefined && typeof name !== 'string')) {
+      throw new HttpError(400, 'bowler, striker and nonStriker must be player names');
+    }
+    res.status(201).json({ ball: publicBall(await knownMatch(req.params.id).simulator.bowl({ type, runs, kind, out }, { bowler, striker, nonStriker })) });
   });
   router.post('/matches/:id/undo', async (req, res) => res.json({ match: await matches.undo(req.params.id, req.body?.seq) }));
 

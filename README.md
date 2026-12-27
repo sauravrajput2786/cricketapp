@@ -32,8 +32,9 @@ their name.
 - **Matches:** make a match from two teams and 1 to 50 overs. Pick who bats first, up to the first ball. Start it, end it early or delete it. Up to 5 can be live
   at once, next to the demo.
 - **Scoring:** automatic, or ball by ball by hand. Switch between them at any time. By hand you can also
-  pick the bowler (nobody bowls two overs in a row) and take back the last ball. Its `seq` is not used again, so the
-  `seq` of an admin match can skip a number. The demo never does.
+  pick the bowler, the openers and each new batter, and say how a batter got out. Nobody bowls two overs in a row, or
+  more than a fifth of the overs (4 in a 20-over match). A run out can have runs and either batter out. You can take
+  back the last ball. Its `seq` is not used again, so the `seq` of an admin match can skip a number. The demo never does.
 - **Teams:** 11 players each. The last 5 bowl. A match keeps its own copy, so later team changes don't affect it.
 - **Users:** search accounts, change a name or role, set a new password, suspend or delete. Suspending or a new password
   signs the person out everywhere. Admins can't do these to themselves, so one admin always remains.
@@ -79,7 +80,7 @@ These are for admins only and start with `/api/admin`:
 | `PATCH /matches/:id` | `overs`, `teamA` and `teamB` before the start; `batsFirst` before the first ball; `auto`, `chatOpen` |
 | `POST /matches/:id/start`, `/end` | start can take `{ batsFirst }` |
 | `POST /matches/:id/undo` | `{ seq }` of the last ball |
-| `POST /matches/:id/ball` | `{ type, runs, bowler }`, bowler is optional, type is `run`, `wicket`, `wide`, `noball`, `bye` or `legbye` |
+| `POST /matches/:id/ball` | `{ type, runs }`, plus optional `bowler`, `striker`, `nonStriker` names, and for a wicket `kind` and `out`; type is `run`, `wicket`, `wide`, `noball`, `bye` or `legbye` |
 | `DELETE /matches/:id` | also deletes its balls, predictions and chat |
 | `GET`, `POST /teams`; `PUT`, `DELETE /teams/:id` | `{ name, players }` |
 | `GET /chat?matchId=&search=&before=` | 50 at a time, newest first |
@@ -114,6 +115,10 @@ are cancelled.
   the AI never writes a number. Anything else is refused.
 - *Commentary and summaries:* every number and name in the AI's text must be in the facts it was given. Lines that fail
   are replaced with built-in text.
+- *Phrase book:* AI free plans allow few requests (Groq: 100 a day for each model), and one match has more balls than
+  that. So one request, at most every 2 hours and only while someone is watching, writes about 70 lines with gaps like
+  `{striker}`. Code checks each line, then fills in the names and runs, so every ball can have an AI line. Wickets, fours
+  and sixes in admin matches also get their own request while enough are left.
 - The ball is always sent first. A slow or broken AI can't delay it.
 
 **Chat.** Five messages per 10 seconds per fan, then a word filter, then the AI. If the AI is down, the word filter decides.
