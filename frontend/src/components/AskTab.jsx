@@ -32,7 +32,7 @@ export default function AskTab({ compact }) {
     try {
       const { answer } = await api('/matches/demo/ask', { method: 'POST', body: { question: text } });
       setLog((old) => [{ id: Date.now(), question: text, answer }, ...old]);
-      setQuestion('');
+      setQuestion((now) => (now === text ? '' : now)); // keep anything typed while waiting
       if (canSpeak && (readAloud || spoken)) {
         speechSynthesis.cancel();
         speechSynthesis.speak(new SpeechSynthesisUtterance(answer));

@@ -50,7 +50,7 @@ export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, 
       const { message } = await api('/matches/demo/chat', { method: 'POST', body: { text } });
       atBottom.current = true;
       onSent(message);
-      setText('');
+      setText((now) => (now === text ? '' : now)); // keep anything typed while sending
     } catch (err) {
       setError(err.message);
     }
