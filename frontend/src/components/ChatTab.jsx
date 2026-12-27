@@ -1,10 +1,35 @@
+import { MessageCircle, Send } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
-import { Button, Card, ErrorText, Loaded, Note, SignInPrompt } from './ui.jsx';
+import { Button, Card, ErrorText, Loaded, Note, SignInPrompt, inputLook } from './ui.jsx';
 
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+const AVATARS = ['bg-blue-800', 'bg-emerald-800', 'bg-violet-800', 'bg-orange-800', 'bg-rose-800'];
+const avatarColour = (name) => AVATARS[[...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % AVATARS.length];
 
-export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, onSent }) {
+function Message({ message, isMe }) {
+  return (
+    <li className="flex gap-3">
+      <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold text-white ${avatarColour(message.userName)}`}>
+        {message.userName[0].toUpperCase()}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex justify-between gap-2 text-sm">
+          <span className={`min-w-0 truncate font-semibold ${isMe ? 'text-brand-700' : 'text-slate-700'}`}>
+            {message.userName}
+            {message.role === 'admin' && ' (admin)'}
+          </span>
+          <time dateTime={message.createdAt} className="shrink-0 text-slate-600">
+            {time.format(new Date(message.createdAt))}
+          </time>
+        </p>
+        <p className="break-words">{message.text}</p>
+      </div>
+    </li>
+  );
+}
+
+export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, onSent, isLive, compact }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,7 +58,18 @@ export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, 
   }
 
   return (
-    <Card id="chat" title="Fan chat">
+    <Card
+      id="chat"
+      title="Fan Chat"
+      icon={<MessageCircle aria-hidden="true" className="size-6 fill-navy-800 text-navy-800" />}
+      action={
+        isLive && (
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-brand-700">
+            <span aria-hidden="true" className="size-2.5 rounded-full bg-brand-600" /> Live
+          </span>
+        )
+      }
+    >
       <Loaded data={messages} error={loadError} onRetry={onRetry}>
         {(list) => (
           <div
@@ -44,18 +80,12 @@ export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, 
             onScroll={({ currentTarget: el }) => {
               atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
             }}
-            className="mb-3 h-[max(9rem,calc(100dvh-36rem))] lg:h-[50dvh] overflow-y-auto"
+            className={`mb-3 overflow-y-auto pr-1 ${compact ? 'h-52' : 'h-[max(11rem,calc(100dvh-40rem))] lg:h-[60dvh]'}`}
           >
             {list.length === 0 && <Note>No messages yet. Say something about the match.</Note>}
-            <ul className="grid gap-3">
+            <ul className="grid gap-4">
               {list.map((m) => (
-                <li key={m.id}>
-                  <p className="text-sm text-stone-600">
-                    <span className={`font-semibold ${m.userId === user?.id ? 'text-emerald-800' : 'text-stone-900'}`}>{m.userName}</span>
-                    {m.role === 'admin' && ' (admin)'} <time dateTime={m.createdAt}>{time.format(new Date(m.createdAt))}</time>
-                  </p>
-                  <p className="break-words">{m.text}</p>
-                </li>
+                <Message key={m.id} message={m} isMe={m.userId === user?.id} />
               ))}
             </ul>
           </div>
@@ -70,15 +100,17 @@ export default function ChatTab({ user, onSignIn, messages, loadError, onRetry, 
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={300}
-              placeholder="Write a message"
+              placeholder="Type a message…"
               autoComplete="off"
-              className="min-h-11 min-w-0 flex-1 rounded-lg border border-stone-400 px-3"
+              className={inputLook}
             />
-            <Button type="submit" disabled={busy}>Send</Button>
+            <Button type="submit" disabled={busy} aria-label="Send">
+              <Send aria-hidden="true" className="size-5" />
+            </Button>
           </div>
         </form>
       ) : (
-        <SignInPrompt onSignIn={onSignIn}>Sign in to join the chat.</SignInPrompt>
+        <SignInPrompt onSignIn={onSignIn}>Sign in to chat.</SignInPrompt>
       )}
     </Card>
   );

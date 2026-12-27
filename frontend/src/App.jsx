@@ -1,16 +1,30 @@
+import { ChartColumn, ChevronDown, CircleDot, ClipboardList, MessageCircle, Radio, Sparkles, Trophy, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, getToken, loadScorecard, setToken } from './api.js';
+import { BRAND } from './brand.js';
+import { Logo } from './components/art.jsx';
 import AskTab from './components/AskTab.jsx';
 import AuthDialog from './components/AuthDialog.jsx';
 import BoardTab from './components/BoardTab.jsx';
 import ChatTab from './components/ChatTab.jsx';
 import LiveTab from './components/LiveTab.jsx';
 import PredictTab from './components/PredictTab.jsx';
+import InningsSummary from './components/InningsSummary.jsx';
+import Scorecard from './components/Scorecard.jsx';
 import Scoreboard from './components/Scoreboard.jsx';
 import { Loaded } from './components/ui.jsx';
 import { useMatch } from './hooks/useMatch.js';
+import { useWide } from './hooks/useWide.js';
 
-const TABS = [['live', 'Live'], ['predict', 'Predict'], ['board', 'Board'], ['chat', 'Chat'], ['ask', 'Ask']];
+// [key, full name, short name for phones, icon]
+const TABS = [
+  ['live', 'Ball by Ball', 'Live', CircleDot],
+  ['predict', 'Predictions', 'Predict', Trophy],
+  ['board', 'Leaderboard', 'Board', ChartColumn],
+  ['chat', 'Chat', 'Chat', MessageCircle],
+  ['ask', 'Ask the Match', 'Ask', Sparkles],
+];
+const TOP_LINKS = [['live', 'Live', Radio], ['card', 'Scorecard', ClipboardList], ['board', 'Leaderboard'], ['ask', 'Ask the Match']];
 const KEEP_MESSAGES = 200;
 
 const addMessage = (list, message) =>
@@ -70,82 +84,165 @@ export default function App() {
       ? `${last.wicket ? `Wicket, ${last.striker} is out. ` : ''}${last.battingTeam} ${last.score.runs} for ${last.score.wickets} after ${last.score.overs} overs. ${last.score.result ?? ''}`
       : '';
 
+  const wide = useWide();
   const signIn = () => setSigningIn(true);
+  function signOut() {
+    setToken(null);
+    setUser(null);
+  }
+  function open(key) {
+    setTab(key);
+    scrollTo({ top: 0 });
+  }
+
+  const predict = (compact) =>
+    live.nextOver && (
+      <PredictTab key={user?.id} user={user} onSignIn={signIn} nextOver={live.nextOver} refresh={`${scored}-${live.connects}`} compact={compact} />
+    );
+  const leaders = (compact) => (
+    <BoardTab user={user} rows={board} error={errors.board} onRetry={loadLists} compact={compact} onViewAll={() => open('board')} />
+  );
+  const chat = (compact) => (
+    <ChatTab
+      user={user}
+      onSignIn={signIn}
+      messages={messages}
+      loadError={errors.chat}
+      onRetry={loadLists}
+      onSent={(message) => setMessages((old) => addMessage(old, message))}
+      isLive={live.connection === 'live'}
+      compact={compact}
+    />
+  );
+
   return (
-    <div className="mx-auto max-w-5xl pb-20 lg:pb-8">
+    <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:bg-white focus:p-3">
         Skip to content
       </a>
-      <header className="flex items-center justify-between gap-3 px-4 py-3">
-        <h1 className="text-xl font-extrabold tracking-tight">
-          Krikbuzz <span className="text-emerald-800">Live</span>
-        </h1>
-        {user ? (
-          <div className="flex min-w-0 items-center gap-3 text-sm">
-            <span className="truncate font-medium">{user.name}</span>
-            <button
-              type="button"
-              onClick={() => {
-                setToken(null);
-                setUser(null);
-              }}
-              className="min-h-11 shrink-0 underline"
-            >
-              Sign out
+      <header className="bg-navy-950 text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5">
+          <h1>
+            <Logo />
+          </h1>
+          <nav aria-label="Main" className="hidden gap-1 lg:flex">
+            {TOP_LINKS.map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                aria-current={tab === key ? 'page' : undefined}
+                onClick={() => open(key)}
+                className={`flex min-h-11 items-center gap-2 rounded-xl px-4 font-semibold ${tab === key ? 'bg-brand-600' : 'hover:bg-white/10'}`}
+              >
+                {Icon && <Icon aria-hidden="true" className="size-5" />}
+                {label}
+              </button>
+            ))}
+          </nav>
+          {user ? (
+            <details className="group relative">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-1 font-semibold [&::-webkit-details-marker]:hidden">
+                <span className="grid size-9 place-items-center rounded-full bg-slate-600">
+                  <UserRound aria-hidden="true" className="size-5" />
+                </span>
+                <span className="max-w-24 truncate sm:max-w-40">{user.name}</span>
+                <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
+              </summary>
+              <button type="button" onClick={signOut} className="absolute right-0 z-20 min-h-11 w-36 rounded-xl bg-white font-semibold text-navy-950 shadow-lg hover:bg-slate-100">
+                Sign out
+              </button>
+            </details>
+          ) : (
+            <button type="button" onClick={signIn} className="min-h-11 rounded-xl bg-brand-600 px-4 font-semibold hover:bg-brand-700">
+              Sign in
             </button>
-          </div>
-        ) : (
-          <button type="button" onClick={signIn} className="min-h-11 rounded-lg px-3 font-semibold text-emerald-800 hover:bg-emerald-100">
-            Sign in
-          </button>
-        )}
+          )}
+        </div>
       </header>
       <p aria-live="polite" className="sr-only">{news}</p>
 
-      <main id="main" className="grid grid-cols-1 gap-4 px-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
-        <div className="lg:sticky lg:top-4">
-          <Loaded data={live.match} error={live.error} onRetry={live.retry}>
-            {(match) => <Scoreboard {...live} match={match} />}
-          </Loaded>
+      <main id="main" className="flex-1">
+        <div className="stadium px-4 pt-6 pb-4 md:pt-10">
+          <div className="mx-auto max-w-6xl">
+            <Loaded data={live.match} error={live.error} onRetry={live.retry}>
+              {(match) => <Scoreboard {...live} match={match} brief={!wide && tab !== 'live'} />}
+            </Loaded>
+          </div>
         </div>
-        <div className="grid min-w-0 grid-cols-1 gap-4">
+
+        <div className="mx-auto max-w-6xl px-4 py-4">
           <nav
             aria-label="Sections"
-            className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-300 bg-white pb-[env(safe-area-inset-bottom)] lg:static lg:rounded-xl lg:border"
+            className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-300 bg-white pb-[env(safe-area-inset-bottom)] lg:static lg:mb-4 lg:rounded-2xl lg:border lg:border-slate-200 lg:p-1.5 lg:shadow-sm"
           >
-            <ul className="grid grid-cols-5">
-              {TABS.map(([key, label]) => (
+            <ul className="grid grid-cols-5 lg:gap-1">
+              {TABS.map(([key, label, short, Icon]) => (
                 <li key={key}>
                   <button
                     type="button"
                     aria-current={tab === key ? 'page' : undefined}
-                    onClick={() => setTab(key)}
-                    className={`min-h-14 w-full border-t-4 font-semibold -outline-offset-4 ${tab === key ? 'border-emerald-800 text-emerald-800' : 'border-transparent text-stone-600'}`}
+                    onClick={() => (wide ? setTab(key) : open(key))}
+                    className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-sm font-semibold -outline-offset-4 lg:min-h-12 lg:flex-row lg:gap-2.5 lg:rounded-xl lg:text-base ${tab === key ? 'text-brand-700 lg:bg-brand-600 lg:text-white' : 'text-slate-700 hover:bg-slate-100'}`}
                   >
-                    {label}
+                    <Icon aria-hidden="true" className="size-5" />
+                    {wide ? label : short}
                   </button>
                 </li>
               ))}
             </ul>
           </nav>
-          {tab === 'live' && <LiveTab balls={live.balls} last={last} summary={summary} user={user} onSignIn={signIn} />}
-          {tab === 'predict' && live.nextOver && (
-            <PredictTab key={user?.id} user={user} onSignIn={signIn} nextOver={live.nextOver} refresh={`${scored}-${live.connects}`} />
-          )}
-          {tab === 'board' && <BoardTab user={user} rows={board} error={errors.board} onRetry={loadLists} />}
-          {tab === 'chat' && (
-            <ChatTab
-              user={user}
-              onSignIn={signIn}
-              messages={messages}
-              loadError={errors.chat}
-              onRetry={loadLists}
-              onSent={(message) => setMessages((old) => addMessage(old, message))}
-            />
-          )}
-          {tab === 'ask' && <AskTab />}
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+            <div className="grid min-w-0 grid-cols-1 gap-4">
+              {tab === 'live' && (
+                <LiveTab
+                  balls={live.balls}
+                  last={last}
+                  summary={summary}
+                  user={user}
+                  onSignIn={signIn}
+                  onRefresh={live.retry}
+                  onScorecard={() => open('card')}
+                />
+              )}
+              {tab === 'card' && (
+                <>
+                  <Scorecard lastSeq={last?.seq} />
+                  <InningsSummary summary={summary} />
+                </>
+              )}
+              {tab === 'predict' && predict(false)}
+              {tab === 'board' && leaders(false)}
+              {tab === 'chat' && chat(false)}
+              {tab === 'ask' && <AskTab />}
+            </div>
+            {wide && (
+              <aside aria-label="Play and chat" className="grid min-w-0 grid-cols-1 gap-4">
+                {tab !== 'predict' && predict(true)}
+                {tab !== 'board' && leaders(true)}
+                {tab !== 'chat' && chat(true)}
+                {tab !== 'ask' && <AskTab compact />}
+              </aside>
+            )}
+          </div>
         </div>
       </main>
+
+      <footer className="bg-navy-950 pb-20 text-slate-200 lg:pb-0">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-6">
+          <div>
+            <Logo />
+            <p className="mt-1">{BRAND.tagline}</p>
+          </div>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-5">
+            {[['live', 'Live'], ['card', 'Scorecard'], ['predict', 'Predictions'], ['chat', 'Fan Chat']].map(([key, label]) => (
+              <button key={key} type="button" onClick={() => open(key)} className="min-h-11 font-medium hover:underline">
+                {label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </footer>
 
       {signingIn && (
         <AuthDialog

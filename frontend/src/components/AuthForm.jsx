@@ -7,7 +7,7 @@ function Field({ label, ...input }) {
       {label}
       <input
         required
-        className="rounded-md border border-stone-400 px-3 py-2.5 text-base font-normal"
+        className="rounded-xl border border-slate-400 px-3 py-2.5 text-base font-normal"
         {...input}
       />
     </label>
@@ -55,7 +55,7 @@ export default function AuthForm({ onSignedIn, onCancel }) {
         )}
         <button
           disabled={busy}
-          className="rounded-md bg-emerald-800 py-2.5 font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
+          className="rounded-xl bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
         >
           {busy ? 'Please wait…' : title}
         </button>
@@ -67,7 +67,7 @@ export default function AuthForm({ onSignedIn, onCancel }) {
             setIsSignup(!isSignup);
             setError('');
           }}
-          className="min-h-11 text-sm text-emerald-800 underline"
+          className="min-h-11 text-sm text-brand-700 underline"
         >
           {isSignup ? 'I already have an account' : 'New here? Create an account'}
         </button>

@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { currentSubscription, pushSupported, turnOffPush, turnOnPush } from '../lib/push.js';
 import { Button, Card, ErrorText } from './ui.jsx';
@@ -29,13 +30,14 @@ export default function WicketAlerts({ user, onSignIn }) {
     <Card
       id="alerts"
       title="Wicket alerts"
+      icon={<Bell aria-hidden="true" className="size-5 text-red-700" />}
       action={
-        <Button quiet disabled={busy} onClick={toggle}>
+        <Button look="quiet" disabled={busy} onClick={toggle}>
           {on ? 'Turn off' : 'Turn on'}
         </Button>
       }
     >
-      <p className="text-stone-600">Get a notification when a wicket falls, even with the app closed.</p>
+      <p className="text-slate-600">Get a notification when a wicket falls, even with the app closed.</p>
       <ErrorText>{error}</ErrorText>
     </Card>
   );

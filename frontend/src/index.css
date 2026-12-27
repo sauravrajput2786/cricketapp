@@ -1,5 +1,31 @@
 @import "tailwindcss";
+@import "@fontsource-variable/figtree";
+
+/* The main colours. Change them here to restyle the whole app. */
+@theme {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-navy-950: #071126;
+  --color-navy-900: #0b1836;
+  --color-navy-800: #14264f;
+  --color-brand-50: #ecf8ee;
+  --color-brand-100: #d5f0da;
+  --color-brand-600: #18823a;
+  --color-brand-700: #126b2e;
+  --color-pitch: #04301a;
+  --color-lime: #7fd11b;
+}
 
 body {
-  @apply min-h-dvh bg-stone-100 text-stone-900 antialiased;
+  @apply min-h-dvh bg-slate-50 font-sans text-navy-950 antialiased;
+}
+
+/* A floodlit ground at night, drawn with gradients. */
+.stadium {
+  background:
+    radial-gradient(9rem 5rem at 8% 0%, rgb(219 234 254 / 0.85), transparent 70%),
+    radial-gradient(9rem 5rem at 92% 0%, rgb(219 234 254 / 0.85), transparent 70%),
+    radial-gradient(26rem 13rem at 4% 0%, rgb(96 165 250 / 0.45), transparent 75%),
+    radial-gradient(26rem 13rem at 96% 0%, rgb(96 165 250 / 0.45), transparent 75%),
+    radial-gradient(circle at 3px 3px, rgb(203 213 225 / 0.28) 1px, transparent 1.6px) 0 3.5rem / 9px 8px,
+    linear-gradient(180deg, #0b1836 0%, #16294f 58%, #14532d 76%, #0a3a1d 100%);
 }

@@ -1,5 +1,5 @@
 // Makes the app open offline with the last saved score and scorecard, and shows wicket alerts.
-const CACHE = 'krikbuzz-v1';
+const CACHE = 'krikbuzz-v2';
 const SAVED_API = ['/api/matches', '/api/matches/demo/scorecard'];
 
 async function saveApp() {

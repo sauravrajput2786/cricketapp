@@ -1,79 +1,114 @@
-import { ballColour, ballLabel, ballName } from '../lib/cricket.js';
+import { currentStats, plural } from '../lib/cricket.js';
+import { Batter, TeamBadge } from './art.jsx';
 
-const STATUS = {
-  live: ['bg-emerald-400', 'Live'],
-  connecting: ['bg-amber-400', 'Connecting'],
-  reconnecting: ['bg-amber-400', 'Reconnecting'],
-};
+const CONNECTION = { live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting' };
 
-function need(score, maxOvers) {
-  if (!score.target || score.result) return null;
+function ballsLeft(score, maxOvers) {
   const [overs, balls] = score.overs.split('.').map(Number);
-  const left = maxOvers * 6 - overs * 6 - balls;
-  return `Need ${score.target - score.runs} from ${left}`;
+  return maxOvers * 6 - overs * 6 - balls;
 }
 
-export default function Scoreboard({ match, score, last, balls, connection }) {
-  const over = last ? balls.filter((b) => b.game === last.game && b.innings === last.innings && b.over === last.over) : [];
-  const [dot, label] = STATUS[connection];
+function RunBars({ overs }) {
+  const most = Math.max(...overs, 1);
   return (
-    <section aria-label="Live score" className="rounded-xl bg-emerald-950 p-4 text-white">
-      <div className="flex items-center justify-between gap-3 text-sm text-emerald-100">
-        <h2 className="truncate">{match.name}</h2>
-        <span role="status" className="flex shrink-0 items-center gap-1.5 font-semibold">
-          <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
-          {label}
-        </span>
-      </div>
+    <span aria-hidden="true" className="flex h-9 items-end gap-1">
+      {overs.map((runs, i) => (
+        <span key={i} className="w-3 rounded-t-sm bg-lime" style={{ height: `${Math.max(8, (runs / most) * 100)}%` }} />
+      ))}
+    </span>
+  );
+}
 
-      <div className="mt-3 flex items-end justify-between gap-3">
-        <div>
-          <p className="font-semibold">{score.team}</p>
-          <p className="text-5xl font-extrabold tracking-tight text-amber-300 tabular-nums">
-            {score.runs}/{score.wickets}
+function Stat({ label, children }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-emerald-100">{label}</dt>
+      <dd className="flex flex-wrap items-center gap-x-2.5 font-semibold tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+/** `brief` leaves out the player details, to save space on phones. */
+export default function Scoreboard({ match, score, last, balls, connection, brief }) {
+  const stats = last && currentStats(balls, last);
+  const other = match.teamA === score.team ? match.teamB : match.teamA;
+  const left = ballsLeft(score, match.maxOvers);
+  const isLive = connection === 'live';
+
+  return (
+    <section
+      aria-label="Live score"
+      className="relative overflow-hidden rounded-2xl border border-emerald-500/60 bg-linear-to-r from-emerald-900 to-pitch text-white shadow-xl"
+    >
+      <Batter className="pointer-events-none absolute bottom-0 left-0 hidden h-full md:block" />
+
+      <div className="relative p-4 md:pl-72">
+        {!score.result && !brief && <Batter className="pointer-events-none absolute right-0 bottom-0 h-40 md:hidden" />}
+        <div className="relative flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p className="flex items-center gap-3">
+            <span role="status" className={`rounded-md px-2 py-0.5 font-bold uppercase ${isLive ? 'bg-red-700' : 'bg-amber-300 text-navy-950'}`}>
+              {CONNECTION[connection]}
+            </span>
+            {match.maxOvers}-over match
           </p>
+          <p className="rounded-lg bg-emerald-700 px-3 py-1 font-semibold">{score.innings === 1 ? '1st' : '2nd'} innings</p>
         </div>
-        <dl className="grid grid-cols-[auto_auto] gap-x-3 text-right tabular-nums">
-          <dt className="text-emerald-200">Overs</dt>
-          <dd className="font-semibold">
-            {score.overs}/{match.maxOvers}
-          </dd>
-          <dt className="text-emerald-200">Run rate</dt>
-          <dd className="font-semibold">{score.runRate.toFixed(2)}</dd>
-          {score.target && (
-            <>
-              <dt className="text-emerald-200">Target</dt>
-              <dd className="font-semibold">{score.target}</dd>
-            </>
-          )}
-        </dl>
-      </div>
-      {(score.result || need(score, match.maxOvers)) && (
-        <p className="mt-2 font-semibold text-amber-200">{score.result ?? need(score, match.maxOvers)}</p>
-      )}
 
-      {last && (
-        <>
-          <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-emerald-800 pt-3 text-sm">
-            {[['Facing', last.striker], ['Other end', last.nonStriker], ['Bowling', last.bowler]].map(([term, name]) => (
-              <div key={term} className="min-w-0">
-                <dt className="text-emerald-200">{term}</dt>
-                <dd className="font-medium break-words">{name}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-3 flex items-center gap-2">
-            <h3 className="shrink-0 text-sm text-emerald-200">This over</h3>
-            <ol className="flex flex-wrap gap-1.5">
-              {over.map((ball) => (
-                <li key={ball.seq} className={`grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-xs font-bold ${ballColour(ball)}`}>
-                  <span aria-hidden="true">{ballLabel(ball)}</span>
-                  <span className="sr-only">{ballName(ball)}</span>
-                </li>
-              ))}
-            </ol>
+        <div className={`relative mt-3 grid gap-4 ${brief ? 'grid-cols-2 items-end' : ''} md:grid-cols-[auto_auto_1fr] md:items-center`}>
+          <div>
+            <h2 className="text-lg font-bold">
+              {score.team}
+              <span className="sr-only"> against {other}</span>
+            </h2>
+            <p className="text-6xl leading-none font-extrabold tracking-tight tabular-nums">
+              {score.runs}/{score.wickets}
+            </p>
+            <p className="mt-2 font-semibold tabular-nums">
+              {score.overs} overs <span className="px-1.5">•</span> RR {score.runRate.toFixed(2)}
+            </p>
           </div>
-        </>
+
+          <div className="md:border-x md:border-emerald-600/70 md:px-6 md:py-2 md:text-center">
+            {score.result ? (
+              <p className="max-w-52 text-lg font-bold text-amber-200">{score.result}</p>
+            ) : (
+              <p className="grid md:block">
+                <span className="font-semibold">{score.target ? 'Target' : 'Balls left'}</span>
+                <span className="text-3xl leading-tight font-extrabold tabular-nums md:block md:text-4xl">{score.target ?? left}</span>
+                <span className="text-sm font-semibold tabular-nums">
+                  {score.target ? `Need ${score.target - score.runs} off ${plural(left, 'ball')}` : 'in this innings'}
+                </span>
+              </p>
+            )}
+          </div>
+
+          <div aria-hidden="true" className="hidden items-center justify-end gap-3 md:flex">
+            <span className="text-right text-lg font-bold">{other}</span>
+            <TeamBadge name={other} />
+          </div>
+        </div>
+      </div>
+
+      {last && !brief && (
+        <dl className="relative grid grid-cols-2 gap-x-4 gap-y-3 border-t border-emerald-600/70 bg-pitch p-4 md:ml-72 md:grid-cols-[1fr_1fr_1fr_auto] md:bg-transparent md:py-3 md:pl-0">
+          <Stat label={last.wicket ? 'Out' : 'Batter'}>
+            {last.striker}
+            <span className="font-normal">
+              {stats.batter.runs} ({stats.batter.balls})
+            </span>
+          </Stat>
+          <Stat label="Other end">{last.nonStriker}</Stat>
+          <Stat label="Bowler">
+            {last.bowler}
+            <span className="font-normal">
+              {stats.bowler.wickets}/{stats.bowler.runs} ({stats.bowler.overs})
+            </span>
+          </Stat>
+          <Stat label="Runs per over">
+            <span className="sr-only">{stats.overs.join(', ')}</span>
+            <RunBars overs={stats.overs} />
+          </Stat>
+        </dl>
       )}
     </section>
   );

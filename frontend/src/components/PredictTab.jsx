@@ -1,9 +1,14 @@
+import { Trophy, Zap } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { overLabel, plural, sameOver } from '../lib/cricket.js';
 import { Button, Card, ErrorText, Loaded, Note, SignInPrompt } from './ui.jsx';
 
-const BUCKETS = ['0-5', '6-10', '11+'];
+const BUCKETS = [
+  { value: '0-5', name: 'Low', look: 'bg-green-800' },
+  { value: '6-10', name: 'Medium', look: 'bg-blue-800' },
+  { value: '11+', name: 'High', look: 'bg-orange-800' },
+];
 
 function outcome({ status, points, overRuns }) {
   if (status === 'pending') return 'Waiting for the over';
@@ -11,7 +16,8 @@ function outcome({ status, points, overRuns }) {
   return `${plural(overRuns, 'run')} · +${points}`;
 }
 
-export default function PredictTab({ user, onSignIn, nextOver, refresh }) {
+/** `compact` is the side column version, without the list of past predictions. */
+export default function PredictTab({ user, onSignIn, nextOver, refresh, compact }) {
   const [mine, setMine] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [bucket, setBucket] = useState('');
@@ -35,6 +41,7 @@ export default function PredictTab({ user, onSignIn, nextOver, refresh }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (!user) return onSignIn();
     if (!bucket) return setError('Pick how many runs first.');
     setBusy(true);
     setError('');
@@ -50,57 +57,71 @@ export default function PredictTab({ user, onSignIn, nextOver, refresh }) {
   const locked = mine?.find((p) => sameOver(p, nextOver));
   return (
     <>
-      <Card id="predict" title="Predict the next over">
-        <p className="mb-3 text-stone-600">
-          <strong className="text-stone-900">{overLabel(nextOver)}.</strong> Locks when its first ball is bowled. The right
-          answer scores 10, the one next to it scores 3.
+      <Card
+        id="predict"
+        tone="navy"
+        title="Predict the Next Over"
+        icon={<Trophy aria-hidden="true" className="size-7 text-violet-400" />}
+      >
+        <p className="mb-3 text-slate-200">
+          How many runs in <strong className="text-white">{overLabel(nextOver).toLowerCase()}</strong>?
         </p>
-        {!user && <SignInPrompt onSignIn={onSignIn}>Sign in to predict and join the leaderboard.</SignInPrompt>}
-        {user && locked && (
-          <p role="status" className="rounded-lg bg-emerald-100 p-3 font-semibold text-emerald-950">
-            You picked {locked.bucket} runs for this over.
-          </p>
-        )}
-        {user && !locked && (
-          <form onSubmit={submit} className="grid grid-cols-1 gap-3">
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">Runs in the over</legend>
-              <div className="grid grid-cols-3 gap-2">
-                {BUCKETS.map((value) => (
-                  <label
-                    key={value}
-                    className="grid min-h-16 cursor-pointer place-items-center rounded-lg border-2 border-stone-300 text-xl font-bold tabular-nums has-checked:border-emerald-800 has-checked:bg-emerald-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-emerald-800"
-                  >
-                    <input type="radio" name="bucket" value={value} checked={bucket === value} onChange={() => setBucket(value)} className="sr-only" />
-                    {value}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <ErrorText>{error}</ErrorText>
+        <form onSubmit={submit} className="grid grid-cols-1 gap-3">
+          <fieldset disabled={Boolean(locked)}>
+            <legend className="sr-only">Runs in the over</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {BUCKETS.map(({ value, name, look }) => (
+                <label
+                  key={value}
+                  className={`grid min-h-16 cursor-pointer place-content-center rounded-xl border-2 border-white/20 text-center has-checked:border-white has-checked:ring-2 has-checked:ring-white has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-white has-disabled:cursor-default has-disabled:not-has-checked:opacity-50 ${look}`}
+                >
+                  <input
+                    type="radio"
+                    name="bucket"
+                    value={value}
+                    checked={(locked?.bucket ?? bucket) === value}
+                    onChange={() => setBucket(value)}
+                    className="sr-only"
+                  />
+                  <span className="text-lg leading-tight font-bold tabular-nums">{value}</span>
+                  <span className="text-sm font-medium">{name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <ErrorText dark>{error}</ErrorText>
+          {locked ? (
+            <p role="status" className="text-center font-semibold text-lime">
+              You picked {locked.bucket} runs for this over.
+            </p>
+          ) : (
             <Button type="submit" disabled={busy}>
-              {busy ? 'Saving…' : 'Lock in prediction'}
+              {!user ? 'Sign in to predict' : busy ? 'Saving…' : 'Lock in prediction'}
             </Button>
-          </form>
-        )}
+          )}
+        </form>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-sm text-slate-200">
+          <Zap aria-hidden="true" className="size-4 shrink-0 fill-amber-400 text-amber-400" />
+          {compact ? '1 prediction per over' : 'Locks at the first ball. Right answer 10 points, the one next to it 3.'}
+        </p>
       </Card>
-      {user && (
+      {!compact && user && (
         <Card id="mine" title="Your predictions">
           <Loaded data={mine} error={loadError} onRetry={load}>
             {(rows) =>
               rows.length === 0 ? (
                 <Note>Your picks and points will show here.</Note>
               ) : (
-                <ul className="divide-y divide-stone-200">
+                <ul className="divide-y divide-slate-200">
                   {rows.map((p) => (
                     <li key={`${p.game}-${p.innings}-${p.over}`} className="flex items-center justify-between gap-3 py-2.5">
                       <span>
                         <span className="font-semibold tabular-nums">{p.bucket} runs</span>
-                        <span className="block text-sm text-stone-600">
+                        <span className="block text-sm text-slate-600">
                           Match {p.game}, {overLabel(p).toLowerCase()}
                         </span>
                       </span>
-                      <span className={`text-right text-sm tabular-nums ${p.points ? 'font-bold text-emerald-800' : 'text-stone-600'}`}>
+                      <span className={`text-right text-sm tabular-nums ${p.points ? 'font-bold text-brand-700' : 'text-slate-600'}`}>
                         {outcome(p)}
                       </span>
                     </li>
@@ -109,6 +130,11 @@ export default function PredictTab({ user, onSignIn, nextOver, refresh }) {
               )
             }
           </Loaded>
+        </Card>
+      )}
+      {!compact && !user && (
+        <Card id="mine" title="Your predictions">
+          <SignInPrompt onSignIn={onSignIn}>Sign in to save your picks and join the leaderboard.</SignInPrompt>
         </Card>
       )}
     </>

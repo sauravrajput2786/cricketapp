@@ -1,12 +1,14 @@
+import { Bot, Mic, Send } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
-import { Button, Card, ErrorText } from './ui.jsx';
+import { Button, Card, ErrorText, inputLook } from './ui.jsx';
 
 const IDEAS = ['Who is the top scorer?', 'What is the run rate?', 'Who got out last?', 'Who has the most wickets?'];
 const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 const canSpeak = 'speechSynthesis' in window;
 
-export default function AskTab() {
+/** `compact` is the side column version: no voice, and only the latest answer. */
+export default function AskTab({ compact }) {
   const [question, setQuestion] = useState('');
   const [log, setLog] = useState([]);
   const [error, setError] = useState('');
@@ -61,9 +63,10 @@ export default function AskTab() {
     recognition.start();
   }
 
+  const answers = compact ? log.slice(0, 1) : log;
   return (
-    <Card id="ask" title="Ask the match">
-      <p className="mb-3 text-stone-600">Answers come only from the balls bowled in this match.</p>
+    <Card id="ask" tone="purple" title="Ask the Match AI" icon={<Bot aria-hidden="true" className="size-8" />}>
+      <p className="mb-3 text-violet-100">Answers come only from the balls bowled in this match.</p>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -71,46 +74,52 @@ export default function AskTab() {
         }}
         className="grid grid-cols-1 gap-3"
       >
-        <div className="flex gap-2">
+        <div className="flex gap-2 rounded-2xl bg-white p-1.5">
           <input
             aria-label="Your question"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             maxLength={300}
-            placeholder={listening ? 'Listening…' : 'Who is the top scorer?'}
+            placeholder={listening ? 'Listening…' : compact ? 'Ask a question…' : 'e.g. Who is the top scorer?'}
             autoComplete="off"
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-stone-400 px-3"
+            className={`${inputLook} border-transparent`}
           />
-          <Button type="submit" disabled={busy}>{busy ? 'Asking…' : 'Ask'}</Button>
+          <Button look="purple" type="submit" disabled={busy} aria-label="Ask">
+            <Send aria-hidden="true" className="size-5" />
+          </Button>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {Recognition && (
-            <Button quiet aria-pressed={listening} onClick={listen}>
-              {listening ? 'Stop listening' : 'Ask by voice'}
-            </Button>
-          )}
-          {canSpeak && (
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} className="size-5 accent-emerald-800" />
-              Read answers aloud
-            </label>
-          )}
-        </div>
-        <ErrorText>{error}</ErrorText>
+        {!compact && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {Recognition && (
+              <Button look="quiet" aria-pressed={listening} onClick={listen}>
+                <Mic aria-hidden="true" className="size-5" />
+                {listening ? 'Stop listening' : 'Ask by voice'}
+              </Button>
+            )}
+            {canSpeak && (
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" checked={readAloud} onChange={(e) => setReadAloud(e.target.checked)} className="size-5 accent-violet-300" />
+                Read answers aloud
+              </label>
+            )}
+          </div>
+        )}
+        <ErrorText dark>{error}</ErrorText>
       </form>
-      <div role="log" aria-label="Answers" className="mt-3 grid gap-3">
-        {log.map((item) => (
-          <div key={item.id} className="rounded-lg bg-stone-100 p-3">
-            <p className="text-sm text-stone-600">{item.question}</p>
-            <p className="font-medium">{item.answer}</p>
+      <div role="log" aria-label="Answers" className="mt-3 grid gap-3 empty:hidden">
+        {busy && <p className="text-violet-100">Checking the scorecard…</p>}
+        {answers.map((item) => (
+          <div key={item.id} className="rounded-xl bg-white/15 p-3">
+            <p className="text-sm text-violet-100">{item.question}</p>
+            <p className="font-semibold">{item.answer}</p>
           </div>
         ))}
       </div>
-      {log.length === 0 && (
-        <ul className="flex flex-wrap gap-2">
+      {!compact && log.length === 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2">
           {IDEAS.map((idea) => (
             <li key={idea}>
-              <button type="button" disabled={busy} onClick={() => ask(idea)} className="min-h-11 rounded-lg bg-stone-100 px-3 text-left text-sm hover:bg-stone-200">
+              <button type="button" disabled={busy} onClick={() => ask(idea)} className="min-h-11 rounded-xl bg-white/15 px-3 text-left text-sm font-medium hover:bg-white/25">
                 {idea}
               </button>
             </li>
