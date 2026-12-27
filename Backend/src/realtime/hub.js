@@ -15,10 +15,28 @@ export class Hub {
   #rooms = new Map();
   #heartbeat;
 
-  constructor({ matchIds }) {
-    for (const id of matchIds) this.#rooms.set(id, { clients: new Set(), lastSeq: null, queue: Promise.resolve() });
+  constructor({ matchIds, keepRecent = 500 }) {
+    this.keepRecent = keepRecent;
+    for (const id of matchIds) {
+      this.#rooms.set(id, { clients: new Set(), lastSeq: null, recent: [], queue: Promise.resolve() });
+    }
     this.#heartbeat = setInterval(() => this.#checkHeartbeats(), HEARTBEAT_MS);
     this.#heartbeat.unref();
+  }
+
+  /** Loads the latest balls into memory. Call before taking connections: after a restart every fan returns at once. */
+  async warmUp() {
+    for (const [matchId, room] of this.#rooms) {
+      const balls = await Ball.find({ matchId }).sort({ seq: -1 }).limit(this.keepRecent).lean();
+      for (const ball of balls.reverse()) this.#remember(room, publicBall(ball));
+    }
+  }
+
+  /** Keeps the latest balls, in order and without gaps, so most replays don't need the database. */
+  #remember(room, ball) {
+    room.lastSeq = ball.seq;
+    room.recent.push({ ball, data: JSON.stringify(ball) });
+    if (room.recent.length > this.keepRecent) room.recent.shift();
   }
 
   attach(server) {
@@ -49,15 +67,25 @@ export class Hub {
 
   async #join(ws, matchId, since) {
     const room = this.#rooms.get(matchId);
-    const client = { ws, alive: true, lastSeq: since ?? 0, held: since === null ? null : [] };
+    const client = { ws, alive: true, lastSeq: since ?? 0, held: null };
     ws.on('pong', () => (client.alive = true));
     ws.on('close', () => room.clients.delete(client));
     ws.on('error', () => ws.terminate());
 
-    // Join first, so live messages are held while the missed balls load. Nothing can slip between.
-    room.clients.add(client);
-    if (since === null) return;
+    if (since === null) {
+      room.clients.add(client);
+      return;
+    }
+    if (room.recent.length && since >= room.recent[0].ball.seq - 1) {
+      // Everything missed is in memory. This runs in one go, so no live ball can slip between.
+      for (const { ball, data } of room.recent) this.#sendBall(client, ball.seq, data);
+      room.clients.add(client);
+      return;
+    }
 
+    // Older balls come from the database. Join first, so live messages are held while they load.
+    client.held = [];
+    room.clients.add(client);
     try {
       const cursor = ballsAfter(matchId, since).cursor({ batchSize: 500 });
       for await (const ball of cursor) {
@@ -104,6 +132,7 @@ export class Hub {
     const room = this.#rooms.get(matchId);
     if (!room) return;
     if (message.type !== 'ball') {
+      if (message.type === 'commentary') this.#addCommentary(room, message);
       this.#broadcast(room, { matchId, ...message });
       return;
     }
@@ -113,13 +142,24 @@ export class Hub {
         if (room.lastSeq !== null && seq <= room.lastSeq) return;
         if (room.lastSeq !== null && seq > room.lastSeq + 1) {
           for (const ball of await ballsAfter(matchId, room.lastSeq, seq)) {
-            this.#broadcast(room, publicBall(ball), ball.seq);
+            this.#sendLive(room, publicBall(ball));
           }
         }
-        this.#broadcast(room, { matchId, ...message }, seq);
-        room.lastSeq = seq;
+        this.#sendLive(room, { matchId, ...message });
       })
       .catch((err) => console.error('Broadcast failed:', err.message));
+  }
+
+  #sendLive(room, ball) {
+    this.#remember(room, ball);
+    this.#broadcast(room, ball, ball.seq);
+  }
+
+  #addCommentary(room, { ballSeq, text }) {
+    const entry = room.recent.findLast(({ ball }) => ball.seq === ballSeq);
+    if (!entry) return;
+    entry.ball = { ...entry.ball, commentary: text };
+    entry.data = JSON.stringify(entry.ball);
   }
 
   #checkHeartbeats() {

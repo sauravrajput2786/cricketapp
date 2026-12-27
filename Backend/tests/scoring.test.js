@@ -96,20 +96,26 @@ describe('scoring', () => {
   });
 
   it('stays consistent over 500 random matches', () => {
+    // One plain check per ball: calling expect() 30,000+ times is slow.
+    const problems = [];
     for (let game = 1; game <= 500; game += 1) {
       let state = newGame({ game });
       const totals = { 1: 0, 2: 0 };
       while (!state.matchComplete) {
         const next = applyBall(state, randomOutcome());
+        const { ball } = next;
         state = next.state;
-        totals[next.ball.innings] += next.ball.runs;
-        expect(next.ball.score.runs).toBe(totals[next.ball.innings]);
-        expect(next.ball.striker).toBeTruthy();
-        expect(next.ball.striker).not.toBe(next.ball.nonStriker);
-        expect(state.legalBalls).toBeLessThanOrEqual(30);
-        expect(state.wickets).toBeLessThanOrEqual(10);
+        totals[ball.innings] += ball.runs;
+        const good =
+          ball.score.runs === totals[ball.innings] &&
+          Boolean(ball.striker) &&
+          ball.striker !== ball.nonStriker &&
+          state.legalBalls <= 30 &&
+          state.wickets <= 10;
+        if (!good) problems.push({ game, ball });
       }
-      expect(state.result).toBeTruthy();
+      if (!state.result) problems.push({ game, result: state.result });
     }
+    expect(problems).toEqual([]);
   });
 });

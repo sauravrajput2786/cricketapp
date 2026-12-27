@@ -9,6 +9,7 @@ const closeDb = await connectDb({ uri: config.mongoUri, production: config.produ
 await ensureAdmin(config.admin);
 
 const centre = createMatchCentre({ config, match: demoMatch });
+await centre.hub.warmUp();
 centre.server.listen(config.port, () => {
   console.log(`Server ready on http://localhost:${config.port}`);
   console.log(`AI: ${config.llm.apiKey ? 'on' : 'off, using built-in text (no API key set)'}`);

@@ -63,7 +63,7 @@ is sent. On restart the match is rebuilt by replaying its saved balls.
 
 **How a returning fan gets missed balls.** The app reconnects with the last `seq` it saw. The server first adds the fan
 to the match and holds new messages for them. It sends every saved ball after `seq`, then the held ones, and skips any
-already sent. So there is no gap, no repeat, and old balls always come first. If a server misses an event, it sees the
+already sent. The last 500 balls are kept in memory, so most fans are caught up at once without the database. So there is no gap, no repeat, and old balls always come first. If a server misses an event, it sees the
 jump in `seq` and loads the missing balls from the database.
 
 **Predictions.** The lock is checked before saving and again after, so a ball bowled in between still locks the over. A
@@ -86,8 +86,8 @@ the simulator, and another takes over within seconds if it dies.
 **What breaks first at 100,000 fans.**
 1. *Sending.* One Node process can't send each ball to 100,000 sockets in a second. Run many servers behind a load
    balancer, all fed by Redis.
-2. *Reconnect storms.* When a network drops, everyone returns at once and asks the database for the same balls. The app
-   spreads out its retries. The next step is to keep recent balls in memory.
+2. *Reconnect storms.* When a network drops, everyone returns at once. Retries are spread out and recent balls come from
+   memory, but opening 100,000 secure connections together still needs many servers.
 3. *Chat.* Every message goes to every fan. It would need rooms or sampling.
 4. *Leaderboard.* It is added up from all predictions after each over. It would need running totals.
 
