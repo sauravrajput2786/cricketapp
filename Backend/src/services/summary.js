@@ -17,21 +17,21 @@ export function factSummary(inn) {
   };
 }
 
-const SYSTEM = `You write short cricket innings summaries. You get JSON with a headline and 3 highlights.
+const SYSTEM = `You write short cricket innings summaries. You get JSON with 3 highlights.
 Rewrite each one as a lively sentence of at most 25 words. Keep the same facts in the same order, keep names and
-numbers exactly as given, and add no new facts. Reply with JSON only: {"headline":"...","highlights":["...","...","..."]}`;
+numbers exactly as given, and add no new facts. Reply with JSON only: {"highlights":["...","...","..."]}`;
 
 export async function writeSummary({ innings, llm, match }) {
   const facts = factSummary(innings);
   if (!llm.available()) return facts;
   try {
-    const ai = await llm.completeJson({ system: SYSTEM, user: JSON.stringify(facts), timeoutMs: 10_000 });
+    const ai = await llm.completeJson({ system: SYSTEM, user: JSON.stringify({ highlights: facts.highlights }), timeoutMs: 10_000 });
     const names = namesIn(match);
     // Each line is checked against its own facts, so a number can't move to another player.
     const checked = (text, source) =>
       typeof text === 'string' && text.length <= 250 && isGrounded(text, source, names) ? text : source;
     return {
-      headline: checked(ai.headline, facts.headline),
+      headline: facts.headline, // the result is too important to reword
       highlights: facts.highlights.map((source, i) => checked(ai.highlights?.[i], source)),
     };
   } catch (err) {

@@ -3,6 +3,9 @@ const WORD_NUMBERS = {
   eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, century: 100,
 };
 
+// Words that claim a result. Numbers alone can't show that these are true.
+const RESULT_WORDS = /\b(won|wins?|winning|winners?|victory|lost|loses?|beat|beaten|chas(?:e|ed|es|ing)|defend(?:s|ed|ing)?|target|tied?|record)\b/gi;
+
 const words = (text) => new Set(text.toLowerCase().match(/[a-z]+/g) ?? []);
 
 export function numbersIn(text) {
@@ -12,7 +15,7 @@ export function numbersIn(text) {
 }
 
 /**
- * True when AI text uses only numbers and names that are in the source text.
+ * True when AI text uses only numbers, names and result words that are in the source text.
  * `names` lists every player and team in the match.
  */
 export function isGrounded(text, source, names) {
@@ -21,6 +24,7 @@ export function isGrounded(text, source, names) {
 
   const used = words(text);
   const allowed = words(source);
+  if ((text.match(RESULT_WORDS) ?? []).some((word) => !allowed.has(word.toLowerCase()))) return false;
   return names
     .flatMap((name) => name.toLowerCase().split(' '))
     .every((part) => !used.has(part) || allowed.has(part));

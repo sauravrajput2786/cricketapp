@@ -55,6 +55,7 @@ describe('AI guardrails', () => {
     expect(isGrounded('Aarav smashed 23 from just 11!', source, names)).toBe(true);
     expect(isGrounded('Aarav smashed 24 from just 11!', source, names)).toBe(false);
     expect(isGrounded('Aarav made a fifty', source, names)).toBe(false);
+    expect(isGrounded('Aarav won it with 23 from 11!', source, names)).toBe(false);
     expect(isGrounded('Kabir smashed 23 from just 11!', source, names)).toBe(false);
   });
 
@@ -93,11 +94,11 @@ describe('AI guardrails', () => {
   it('checks each summary line against its own facts', async () => {
     const [innings] = scorecard(play('six', 'wicket', 'one'));
     const reply = {
-      headline: 'Coastal Chargers end on 7/1 after 0.3 overs!',
+      headline: 'Desert Falcons chased it down!',
       highlights: ['Aarav Menon blasted 99!', 'Pranav Iyer struck: 1 wicket for 7 runs.', 'Over 1 brought 7 runs.'],
     };
     const summary = await writeSummary({ innings, match: demoMatch, llm: fakeLlm(() => JSON.stringify(reply)) });
-    expect(summary.headline).toBe(reply.headline);
+    expect(summary.headline).toBe('Coastal Chargers finished on 7/1 in 0.3 overs.');
     expect(summary.highlights).toEqual(['Top scorer: Aarav Menon with 6 runs off 2 balls.', ...reply.highlights.slice(1)]);
     expect((await writeSummary({ innings, match: demoMatch, llm: fakeLlm(null) })).highlights).toHaveLength(3);
   });
